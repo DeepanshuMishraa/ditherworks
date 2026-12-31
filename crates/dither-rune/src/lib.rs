@@ -19,8 +19,9 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::VecDeque,
     hash::{DefaultHasher, Hash, Hasher},
+    sync::LazyLock,
 };
 
 pub use dither_core::{
@@ -31,12 +32,17 @@ use rune::{Color, El, Shape, el};
 
 /// sRGB byte to linear light, the space Rune's [`Color`] uses.
 fn linear(v: u8) -> f32 {
-    let c = f32::from(v) / 255.0;
-    if c <= 0.040_45 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
+    static TABLE: LazyLock<[f32; 256]> = LazyLock::new(|| {
+        std::array::from_fn(|i| {
+            let c = i as f32 / 255.0;
+            if c <= 0.040_45 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        })
+    });
+    TABLE[v as usize]
 }
 
 /// A dither-core colour as a Rune colour.
@@ -109,11 +115,22 @@ pub fn pixels(grid: &PixelGrid, dot: f32) -> El {
         .shape(shape_styled(grid, dot, current_dots()))
 }
 
-/// Cache size: past this many grids the cache starts over.
-const CACHE_LIMIT: usize = 512;
+// A Rune Shape owns one Vec per polygon. An El shares that Shape through
+// Rc, so an element cache hit avoids copying every vertex and allocation.
+// Bound retained geometry as well as entry count. Only the newest version
+// of a canvas key is useful, even if its animation runs indefinitely.
+const MAX_CELLS: usize = 256 * 1024;
+const MAX_ENTRIES: usize = 128;
+
+struct Entry {
+    slot: u64,
+    version: u64,
+    cells: usize,
+    element: El,
+}
 
 thread_local! {
-    static CACHE: RefCell<HashMap<u64, Shape>> = RefCell::new(HashMap::new());
+    static CACHE: RefCell<VecDeque<Entry>> = const { RefCell::new(VecDeque::new()) };
     static SHIMMER: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
     static DOTS: std::cell::Cell<DotStyle> = const { std::cell::Cell::new(DotStyle::Square) };
 }
@@ -161,19 +178,37 @@ pub fn shimmer<R>(frame: u64, fps: f32, view: impl FnOnce() -> R) -> R {
     view()
 }
 
-fn cached(id: u64, build: impl FnOnce() -> Shape) -> Shape {
-    if let Some(s) = CACHE.with(|c| c.borrow().get(&id).cloned()) {
-        return s;
-    }
-    let s = build();
-    CACHE.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.len() >= CACHE_LIMIT {
-            c.clear();
+fn cached(slot: u64, version: u64, cells: usize, build: impl FnOnce() -> El) -> El {
+    let hit = CACHE.with_borrow_mut(|entries| {
+        let i = entries.iter().position(|e| e.slot == slot)?;
+        let entry = entries.remove(i)?;
+        if entry.version != version {
+            return None;
         }
-        c.insert(id, s.clone());
+        let element = entry.element.clone();
+        entries.push_front(entry);
+        Some(element)
     });
-    s
+    if let Some(element) = hit {
+        return element;
+    }
+    // Never hold a cache borrow while calling application code.
+    let element = build();
+    if cells <= MAX_CELLS {
+        CACHE.with_borrow_mut(|entries| {
+            let mut used = entries.iter().map(|e| e.cells).sum::<usize>();
+            while used + cells > MAX_CELLS || entries.len() >= MAX_ENTRIES {
+                used -= entries.pop_back().expect("non-empty cache").cells;
+            }
+            entries.push_front(Entry {
+                slot,
+                version,
+                cells,
+                element: element.clone(),
+            });
+        });
+    }
+    element
 }
 
 /// An element keyed `key` that fills the space its caller gives it and
@@ -193,15 +228,17 @@ pub fn canvas(key: &str, dot: f32, inputs: impl Hash, build: impl FnOnce(usize, 
     let mut hasher = DefaultHasher::new();
     let shimmer = SHIMMER.with(std::cell::Cell::get);
     let style = current_dots();
-    (key, cols, rows, dot.to_bits(), shimmer.map(f32::to_bits), style).hash(&mut hasher);
+    ("canvas", key).hash(&mut hasher);
+    let slot = hasher.finish();
+    (cols, rows, dot.to_bits(), shimmer.map(f32::to_bits), style).hash(&mut hasher);
     inputs.hash(&mut hasher);
-    e.shape(cached(hasher.finish(), || {
+    cached(slot, hasher.finish(), cols * rows, || {
         let mut grid = build(cols, rows);
         if let Some(t) = shimmer {
             grid.shimmer(t);
         }
-        shape_styled(&grid, dot, style)
-    }))
+        e.shape(shape_styled(&grid, dot, style))
+    })
 }
 
 fn canvas_dimensions(w: f32, h: f32, dot: f32) -> Option<(usize, usize)> {
@@ -214,7 +251,9 @@ fn canvas_dimensions(w: f32, h: f32, dot: f32) -> Option<(usize, usize)> {
     }
     let (cols, rows) = (cols as usize, rows as usize);
     // Reject overflow before the caller can allocate a PixelGrid.
-    let bytes = cols.checked_mul(rows)?.checked_mul(std::mem::size_of::<Rgba>())?;
+    let bytes = cols
+        .checked_mul(rows)?
+        .checked_mul(std::mem::size_of::<Option<Rgba>>())?;
     (bytes <= isize::MAX as usize).then_some((cols, rows))
 }
 
@@ -275,11 +314,12 @@ pub fn avatar(name: &str, size: f32, hue: Option<f32>) -> El {
     let style = current_dots();
     ("avatar", name, size.to_bits(), hue.map(f32::to_bits), style).hash(&mut hasher);
     let dot = size / 8.0;
-    el().size(size, size)
-        .a11y_hidden()
-        .shape(cached(hasher.finish(), || {
-            shape_styled(&dither_core::avatar(name, hue), dot, style)
-        }))
+    let id = hasher.finish();
+    cached(id, id, 64, || {
+        el().size(size, size)
+            .a11y_hidden()
+            .shape(shape_styled(&dither_core::avatar(name, hue), dot, style))
+    })
 }
 
 /// A chrome-free dithered area sparkline of `values`, drawn in to
@@ -335,6 +375,24 @@ pub fn chart(key: &str, dot: f32, inputs: impl Hash, build: impl FnOnce(usize, u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn animated_canvases_replace_the_last_frame_and_obey_the_cell_budget() {
+        CACHE.with_borrow_mut(VecDeque::clear);
+        for frame in 0..1000 {
+            let _ = cached(1, frame, 1000, el);
+        }
+        CACHE.with_borrow(|entries| assert_eq!(entries.len(), 1));
+        let _ = cached(1, 999, 1000, || panic!("expected cache hit"));
+        let _ = cached(2, 0, MAX_CELLS, el);
+        CACHE.with_borrow(|entries| {
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].slot, 2);
+        });
+        let _ = cached(3, 0, MAX_CELLS + 1, el);
+        CACHE.with_borrow(|entries| assert_eq!(entries.len(), 1));
+        CACHE.with_borrow_mut(VecDeque::clear);
+    }
 
     #[test]
     fn srgb_bytes_round_trip_through_rune_colours() {
