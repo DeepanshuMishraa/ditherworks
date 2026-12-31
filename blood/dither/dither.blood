@@ -1,0 +1,43 @@
+namespace dither
+
+@derive(Copy, Eq)
+pub enum Matrix { Bayer2, Bayer4, Bayer8, Halftone, Noise }
+
+@derive(Copy, Eq)
+pub enum Fill { Gradient, Dotted, Hatched, Solid }
+
+priv const BAYER: [u8; 4] = [0, 2, 3, 1]
+priv const HALF: [u8; 16] = [12, 5, 6, 13, 4, 0, 1, 7, 11, 3, 2, 8, 15, 10, 9, 14]
+
+/// Stable coordinate noise shared with dither-core.
+@overflow(wrap)
+priv fn noise(x: u32, y: u32) -> f32 {
+    let v = (x * 0x9e3779b1) ^ (y * 0x85ebca77)
+    v = (v ^ (v >> 15)) * 0x2c1b3c6d
+    v = (v ^ (v >> 12)) * 0x297a2d39
+    (v ^ (v >> 15)).to_f32() / 4294967296.0
+}
+
+priv fn rank(x: u64, y: u64) -> u8 { BAYER[(y % 2) * 2 + x % 2] }
+
+pub fn Matrix.threshold(m: Matrix, x: u64, y: u64) -> f32 {
+    let inner = rank(x, y)
+    let mid = inner * 4 + rank(x / 2, y / 2)
+    match m {
+        .Bayer2 => (inner.to_f32() + 0.5) / 4.0
+        .Bayer4 => (mid.to_f32() + 0.5) / 16.0
+        .Bayer8 => ((mid * 4 + rank(x / 4, y / 4)).to_f32() + 0.5) / 64.0
+        .Halftone => (HALF[(y % 4) * 4 + x % 4].to_f32() + 0.5) / 16.0
+        .Noise => noise((x & 0xffffffff).to_u32(), (y & 0xffffffff).to_u32())
+    }
+}
+
+pub fn Fill.covers(fill: Fill, x: u64, y: u64, intensity: f32) -> bool {
+    match fill {
+        .Gradient => intensity > Matrix.Bayer8.threshold(x, y)
+        .Dotted => x % 2 == 0 && y % 2 == (x / 2) % 2 &&
+            intensity * 1.4 > Matrix.Bayer4.threshold(x / 2, y / 2)
+        .Hatched => (x % 3 + y % 3) % 3 == 0 && 0.25 + intensity > Matrix.Bayer4.threshold(x, y)
+        .Solid => intensity > 0.02
+    }
+}

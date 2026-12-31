@@ -1,0 +1,64 @@
+namespace dither
+
+/// Straight-alpha sRGB, matching ui.Window.upload_image.
+@derive(Copy, Eq)
+pub struct Rgba {
+    r: u8
+    g: u8
+    b: u8
+    a: u8 = 255
+}
+
+/// Reusable row-major RGBA8 surface. A zero alpha byte marks an unlit dot.
+pub struct Grid {
+    priv w: u64
+    priv h: u64
+    priv pixels: Vec<u8>
+}
+
+pub fn Grid.new(width: u64, height: u64) -> Grid fails { std.Overflow } {
+    let count = std.u64.checked_mul(width, height)?
+    let bytes = std.u64.checked_mul(count, 4)?
+    Grid { w: width, h: height, pixels: Vec.filled(bytes, 0) }
+}
+
+pub fn Grid.width(g: Grid) -> u64 { g.w }
+pub fn Grid.height(g: Grid) -> u64 { g.h }
+pub fn Grid.rgba(g: Grid) -> [u8] { g.pixels.view_of() }
+
+pub fn Grid.clear(mut g: Grid) {
+    for b in mut g.pixels { b = 0 }
+}
+
+pub fn Grid.get(g: Grid, x: u64, y: u64) -> Option<Rgba> {
+    if x >= g.w || y >= g.h { return .None }
+    let i = (y * g.w + x) * 4
+    if g.pixels[i + 3] == 0 { return .None }
+    .Some(Rgba { r: g.pixels[i], g: g.pixels[i + 1], b: g.pixels[i + 2], a: g.pixels[i + 3] })
+}
+
+pub fn Grid.set(mut g: Grid, x: u64, y: u64, c: Rgba) {
+    if x >= g.w || y >= g.h { return }
+    let i = (y * g.w + x) * 4
+    g.pixels[i] = c.r
+    g.pixels[i + 1] = c.g
+    g.pixels[i + 2] = c.b
+    g.pixels[i + 3] = c.a
+}
+
+/// Paint equal horizontal runs without building a list of rectangles.
+pub fn Grid.runs(g: Grid, paint: (u64, u64, u64, Rgba) -> ()) {
+    if g.w == 0 { return }
+    for y in 0..g.h {
+        let x: u64 = 0
+        while x < g.w {
+            let start = x
+            let cell = g.get(x, y)
+            x += 1
+            if cell is .Some(c) {
+                while x < g.w && g.get(x, y) == cell { x += 1 }
+                paint(start, y, x - start, c)
+            }
+        }
+    }
+}

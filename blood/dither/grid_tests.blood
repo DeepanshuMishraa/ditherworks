@@ -1,0 +1,31 @@
+namespace dither
+
+test "grid fits RGBA bytes, clips writes and coalesces runs" {
+    let g = Grid.new(4, 2)?
+    let blue = Tone.Blue.shade(0.55)
+    g.set(1, 0, blue)
+    g.set(2, 0, blue)
+    g.set(4, 0, blue)
+    assert g.rgba().len() == 32
+    assert g.get(4, 0).is_none()
+    assert g.get(0, 1).is_none()
+    let count: u64 = 0
+    g.runs { x, y, len, c =>
+        assert x == 1 && y == 0 && len == 2 && c == blue
+        count += 1
+    }
+    assert count == 1
+    g.clear()
+    assert g.get(2, 0).is_none()
+}
+
+test "the Bayer tile covers exactly half the pixels at half intensity" {
+    let count: u64 = 0
+    for y in 0..8 {
+        for x in 0..8 {
+            if Fill.Gradient.covers(x, y, 0.5) { count += 1 }
+        }
+    }
+    assert count == 32
+    assert Tone.Blue.shade(0.55) == Rgba { r: 15, g: 136, b: 230 }
+}

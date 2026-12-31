@@ -1,0 +1,42 @@
+namespace dither
+
+@derive(Copy, Eq)
+pub enum Tone { Green, Blue, Purple, Pink, Orange, Red, Grey, Hue { degrees: f32 } }
+
+/// The same OKLCH ramp and chroma reduction step as dither-core.
+pub fn Tone.shade(tone: Tone, level: f32) -> Rgba {
+    let hue: f32 = match tone {
+        .Green => 150.0
+        .Blue => 250.0
+        .Purple => 300.0
+        .Pink => 350.0
+        .Orange => 55.0
+        .Red => 25.0
+        .Grey => 260.0
+        .Hue { degrees } => degrees
+    }
+    let t = std.f32.clamp(level, 0.0, 1.0)
+    let light = 0.22 + t * 0.72
+    let peak: f32 = if tone == .Grey { 0.012 } else { 0.19 }
+    let c = peak * std.f32.clamp(1.0 - std.f32.abs(t - 0.55) * 1.3, 0.25, 1.0)
+    let (sin, cos) = std.f32.sin_cos(hue * 0.01745329252)
+    loop {
+        let a = c * cos
+        let b = c * sin
+        let l = light + 0.39633778 * a + 0.21580376 * b
+        let m = light - 0.105561346 * a - 0.06385417 * b
+        let s = light - 0.08948418 * a - 1.2914855 * b
+        let l3 = l * l * l
+        let m3 = m * m * m
+        let s3 = s * s * s
+        let red = 4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3
+        let green = -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3
+        let blue = -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3
+        if c <= 0.0 || (in_gamut(red) && in_gamut(green) && in_gamut(blue)) {
+            return Rgba { r: color.to_srgb_u8(red), g: color.to_srgb_u8(green), b: color.to_srgb_u8(blue) }
+        }
+        c = std.f32.max(0.0, c - 0.005)
+    }
+}
+
+priv fn in_gamut(v: f32) -> bool { v >= -0.0001 && v <= 1.0001 }
