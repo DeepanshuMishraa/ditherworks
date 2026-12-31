@@ -53,6 +53,11 @@ fn main() {
     measure("gradient", || gradient.render(w, h));
     let bg = Background::new(Field::Aurora, Tone::Green).accent(Tone::Blue);
     measure("aurora", || bg.render(w, h, black_box(1.25)));
+    let mut grid = PixelGrid::new(w, h);
+    measure("aurora reused", || {
+        bg.render_into(&mut grid, black_box(1.25));
+        black_box(&grid);
+    });
     let mut area = Cartesian::new(CartesianKind::Area, &series);
     measure("area", || area.render(w, h));
     area.bloom = Bloom::Aura;

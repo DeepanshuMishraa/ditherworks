@@ -81,27 +81,63 @@ impl Gradient {
 
     pub fn render(&self, w: usize, h: usize) -> PixelGrid {
         let mut g = PixelGrid::new(w, h);
-        for y in 0..h {
-            for x in 0..w {
-                let p = self.direction.position(x, y, w, h);
-                let (xi, yi) = (x as i32, y as i32);
+        self.render_into(&mut g);
+        g
+    }
+
+    /// Overwrite a grid at its current size, reusing its allocation.
+    pub fn render_into(&self, g: &mut PixelGrid) {
+        let (w, h) = (g.width(), g.height());
+        if g.is_empty() {
+            return;
+        }
+        // Every point along a linear gradient's row (or column) shares
+        // shades. Only the threshold decision varies across that strip.
+        let mut strip = |x: usize, y: usize, dx: usize, dy: usize, len: usize| {
+            let p = self.direction.position(x, y, w, h);
+            let mut from = None;
+            let mut to = None;
+            for step in 0..len {
+                let (xi, yi) = ((x + step * dx) as i32, (y + step * dy) as i32);
                 let color = match self.to {
-                    // Two tones: dither *between* them, then thin overall density.
-                    Some(to) => {
-                        let tone = if self.matrix.on(xi, yi, p) { to } else { self.from };
-                        let lit = self.matrix.on(xi + 3, yi + 5, self.density * (0.55 + 0.45 * p));
-                        lit.then(|| tone.shade(0.35 + 0.35 * p))
-                    }
-                    // One tone fading out.
+                    Some(accent) => self
+                        .matrix
+                        .on(xi + 3, yi + 5, self.density * (0.55 + 0.45 * p))
+                        .then(|| {
+                            let level = 0.35 + 0.35 * p;
+                            if self.matrix.on(xi, yi, p) {
+                                *to.get_or_insert_with(|| accent.shade(level))
+                            } else {
+                                *from.get_or_insert_with(|| self.from.shade(level))
+                            }
+                        }),
                     None => self
                         .matrix
                         .on(xi, yi, (1.0 - p) * self.density)
-                        .then(|| self.from.shade(0.3 + 0.4 * (1.0 - p))),
+                        .then(|| *from.get_or_insert_with(|| self.from.shade(0.3 + 0.4 * (1.0 - p)))),
                 };
                 g.plot(xi, yi, color);
             }
+        };
+        match self.direction {
+            Direction::Up | Direction::Down => {
+                for y in 0..h {
+                    strip(0, y, 1, 0, w);
+                }
+            }
+            Direction::Left | Direction::Right => {
+                for x in 0..w {
+                    strip(x, 0, 0, 1, h);
+                }
+            }
+            Direction::Radial => {
+                for y in 0..h {
+                    for x in 0..w {
+                        strip(x, y, 0, 0, 1);
+                    }
+                }
+            }
         }
-        g
     }
 }
 
@@ -142,29 +178,53 @@ impl Field {
 
     /// Intensity (0..1) at normalised position `(u, v)` and time `t` seconds.
     pub fn sample(self, u: f32, v: f32, t: f32) -> f32 {
+        self.column(u, t).sample(v)
+    }
+
+    // Waves and Aurora vary vertically around a value fixed per column.
+    fn column(self, u: f32, t: f32) -> Column {
+        match self {
+            Field::Waves => {
+                Column::Waves(0.5 + 0.18 * (u * 6.0 + t * 1.1).sin() + 0.08 * (u * 15.0 - t * 1.7).sin())
+            }
+            Field::Aurora => Column::Aurora(
+                value_noise(u * 5.0 + t * 0.25, t * 0.15) * 0.6 + 0.4 * (u * 9.0 + t * 0.6).sin().abs(),
+            ),
+            Field::Noise => Column::Noise(u, t),
+            Field::Plasma => Column::Plasma(u, t, (u * 7.0 + t * 0.9).sin()),
+            Field::Ripple => Column::Ripple(u, t),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Column {
+    Waves(f32),
+    Aurora(f32),
+    Noise(f32, f32),
+    Plasma(f32, f32, f32),
+    Ripple(f32, f32),
+}
+
+impl Column {
+    fn sample(self, v: f32) -> f32 {
         let s = match self {
-            Field::Plasma => {
-                let a = (u * 7.0 + t * 0.9).sin();
+            Column::Plasma(u, t, a) => {
                 let b = (v * 6.0 - t * 0.7).sin();
                 let c = ((u + v) * 5.0 + t * 0.5).sin();
                 let d = (((u - 0.5).powi(2) + (v - 0.5).powi(2)).sqrt() * 12.0 - t * 1.2).sin();
                 (a + b + c + d) / 8.0 + 0.5
             }
-            Field::Waves => {
-                let crest = 0.5 + 0.18 * (u * 6.0 + t * 1.1).sin() + 0.08 * (u * 15.0 - t * 1.7).sin();
-                (1.0 - (v - crest).abs() * 2.6).clamp(0.0, 1.0) * 0.9 + v * 0.15
-            }
-            Field::Ripple => {
+            Column::Waves(crest) => (1.0 - (v - crest).abs() * 2.6).clamp(0.0, 1.0) * 0.9 + v * 0.15,
+            Column::Ripple(u, t) => {
                 let d = ((u - 0.5).powi(2) + (v - 0.5).powi(2)).sqrt();
                 0.5 + 0.5 * (d * 30.0 - t * 3.0).sin() * (1.0 - d * 1.2).max(0.0)
             }
-            Field::Noise => {
+            Column::Noise(u, t) => {
                 value_noise(u * 6.0 + t * 0.35, v * 4.0 - t * 0.2) * 0.7
                     + value_noise(u * 13.0 - t * 0.5, v * 9.0) * 0.3
             }
-            Field::Aurora => {
-                let curtain =
-                    value_noise(u * 5.0 + t * 0.25, t * 0.15) * 0.6 + 0.4 * (u * 9.0 + t * 0.6).sin().abs();
+            Column::Aurora(curtain) => {
                 let fall = (1.0 - (v - 0.35 * curtain).max(0.0) * 1.6).clamp(0.0, 1.0);
                 curtain * fall
             }
@@ -229,12 +289,23 @@ impl Background {
 
     pub fn render(&self, w: usize, h: usize, time: f32) -> PixelGrid {
         let mut g = PixelGrid::new(w, h);
-        let (fw, fh) = (w.max(1) as f32, h.max(1) as f32);
-        for y in 0..h {
-            for x in 0..w {
-                let (u, v) = (x as f32 / fw, y as f32 / fh);
+        self.render_into(&mut g, time);
+        g
+    }
+
+    /// Overwrite a grid at its current size, reusing its allocation across frames.
+    pub fn render_into(&self, g: &mut PixelGrid, time: f32) {
+        let (w, h) = (g.width(), g.height());
+        if g.is_empty() {
+            return;
+        }
+        g.clear();
+        for x in 0..w {
+            let column = self.field.column(x as f32 / w as f32, time);
+            for y in 0..h {
+                let v = y as f32 / h as f32;
                 // Stretch contrast so mid-grey fields don't dither to a flat checkerboard.
-                let i = smoothstep(0.18, 0.82, self.field.sample(u, v, time));
+                let i = smoothstep(0.18, 0.82, column.sample(v));
                 let (xi, yi) = (x as i32, y as i32);
                 if self.matrix.on(xi, yi, i * self.density) {
                     let tone = match self.accent {
@@ -245,7 +316,6 @@ impl Background {
                 }
             }
         }
-        g
     }
 }
 
@@ -299,22 +369,27 @@ pub fn button_texture(
     time: f32,
 ) -> PixelGrid {
     let mut g = PixelGrid::new(w, h);
+    let border = tone.shade(0.6);
     for y in 0..h {
+        let fy = if h > 1 { y as f32 / (h - 1) as f32 } else { 0.5 };
+        let i = density * (1.05 - 0.45 * fy);
+        let mut shade = None;
         for x in 0..w {
             let (xi, yi) = (x as i32, y as i32);
             let edge = x == 0 || y == 0 || x + 1 == w || y + 1 == h;
             if edge && style != ButtonStyle::Ghost {
                 // A crisp dithered frame: every other pixel along the edge.
                 if (xi + yi) % 2 == 0 || style == ButtonStyle::Solid {
-                    g.set(xi, yi, tone.shade(0.6));
+                    g.set(xi, yi, border);
                 }
                 continue;
             }
-            let fy = if h > 1 { y as f32 / (h - 1) as f32 } else { 0.5 };
-            // Brighter toward the top, like a lit surface.
-            let i = density * (1.05 - 0.45 * fy);
             if Fill::Gradient.covers(xi, yi, i) {
-                g.set(xi, yi, tone.shade(0.45 + 0.25 * (1.0 - fy)));
+                g.set(
+                    xi,
+                    yi,
+                    *shade.get_or_insert_with(|| tone.shade(0.45 + 0.25 * (1.0 - fy))),
+                );
             }
         }
     }
@@ -335,6 +410,7 @@ pub fn avatar(name: &str, hue: Option<f32>) -> PixelGrid {
     let tone = Tone::Hue(hue.unwrap_or(((h >> 33) % 180) as f32 * 2.0));
     let accent_bits = (h >> 41) as u32;
     let mut g = PixelGrid::new(8, 8);
+    let [highlight, mid, dark] = [0.92, 0.62, 0.16].map(|level| tone.shade(level));
     for i in 0..32u32 {
         // Half of the 8x8 grid: 4x8 (mirrored left/right) or 8x4 (top/bottom).
         let (x, y) = if mirror_x { (i % 4, i / 4) } else { (i % 8, i / 8) };
@@ -342,11 +418,11 @@ pub fn avatar(name: &str, hue: Option<f32>) -> PixelGrid {
         let on = bits >> i & 1 == 1;
         let accent = on && (accent_bits >> (i % 23)) & 1 == 1 && (accent_bits >> ((i + 7) % 23)) & 1 == 1;
         let c = if accent {
-            tone.shade(0.92)
+            highlight
         } else if on {
-            tone.shade(0.62)
+            mid
         } else {
-            tone.shade(0.16)
+            dark
         };
         g.set(x as i32, y as i32, c);
         g.set(mx as i32, my as i32, c);
@@ -368,17 +444,20 @@ pub fn fnv1a(bytes: &[u8]) -> u64 {
 pub fn meter(w: usize, h: usize, value: f32, tone: Tone, fill: Fill) -> PixelGrid {
     let mut g = PixelGrid::new(w, h);
     let filled = (value.clamp(0.0, 1.0) * w as f32).round() as usize;
-    for y in 0..h {
-        for x in 0..w {
-            let (xi, yi) = (x as i32, y as i32);
-            if x < filled {
-                // Intensity rises toward the leading edge.
-                let i = 0.35 + 0.65 * (x as f32 + 1.0) / filled.max(1) as f32;
-                if fill.covers(xi, yi, i) || x + 1 == filled {
-                    g.set(xi, yi, tone.shade(0.4 + 0.35 * i));
+    let track = Tone::Grey.shade(0.35).fade(0.6);
+    for x in 0..w {
+        let xi = x as i32;
+        if x < filled {
+            let i = 0.35 + 0.65 * (x as f32 + 1.0) / filled as f32;
+            let mut color = None;
+            for y in 0..h as i32 {
+                if fill.covers(xi, y, i) || x + 1 == filled {
+                    g.set(xi, y, *color.get_or_insert_with(|| tone.shade(0.4 + 0.35 * i)));
                 }
-            } else if (xi + yi) % 4 == 0 {
-                g.set(xi, yi, Tone::Grey.shade(0.35).fade(0.6));
+            }
+        } else {
+            for y in ((-xi).rem_euclid(4)..h as i32).step_by(4) {
+                g.set(xi, y, track);
             }
         }
     }
@@ -405,6 +484,35 @@ mod tests {
         let rest = button_texture(40, 10, Tone::Blue, ButtonStyle::Solid, 0.3, 0.0).lit_count();
         let press = button_texture(40, 10, Tone::Blue, ButtonStyle::Solid, 0.85, 0.0).lit_count();
         assert!(press > rest);
+    }
+
+    #[test]
+    fn reusing_a_grid_replaces_old_frames_including_transparent_pixels() {
+        let mut grid = PixelGrid::new(37, 19);
+        for field in Field::ALL {
+            let bg = Background::new(field, Tone::Orange).accent(Tone::Purple);
+            bg.render_into(&mut grid, 2.5);
+            assert_eq!(grid, bg.render(37, 19, 2.5));
+        }
+        for dir in [
+            Direction::Left,
+            Direction::Up,
+            Direction::Right,
+            Direction::Down,
+            Direction::Radial,
+        ] {
+            let gradient = Gradient::new(Tone::Blue).direction(dir);
+            gradient.render_into(&mut grid);
+            for y in 0..19 {
+                for x in 0..37 {
+                    let p = dir.position(x, y, 37, 19);
+                    let color = Matrix::Bayer8
+                        .on(x as i32, y as i32, 1.0 - p)
+                        .then(|| Tone::Blue.shade(0.3 + 0.4 * (1.0 - p)));
+                    assert_eq!(grid.get(x, y), color);
+                }
+            }
+        }
     }
 
     #[test]
