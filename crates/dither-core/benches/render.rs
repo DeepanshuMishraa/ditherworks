@@ -62,6 +62,10 @@ fn main() {
     measure("area", || area.render(w, h));
     area.bloom = Bloom::Aura;
     measure("area + aura", || area.render(w, h));
+    measure("area + aura reused", || {
+        area.render_into(&mut grid);
+        black_box(&grid);
+    });
     let bars = Cartesian::new(CartesianKind::Bar, &series);
     measure("bars", || bars.render(w, h));
     let samples: Vec<_> = (0..100_000).map(|i| (i % 19) as f64).collect();

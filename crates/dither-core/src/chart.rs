@@ -260,33 +260,38 @@ impl<'a> Cartesian<'a> {
 
     pub fn render(&self, w: usize, h: usize) -> PixelGrid {
         let mut g = PixelGrid::new(w, h);
+        self.draw(&mut g);
+        g
+    }
+
+    /// Replace the plot in an existing grid without reallocating its pixels.
+    pub fn render_into(&self, g: &mut PixelGrid) {
+        g.clear();
+        self.draw(g);
+    }
+
+    fn draw(&self, g: &mut PixelGrid) {
+        let (w, h) = (g.width(), g.height());
         if w < 2 || h < 2 {
-            return g;
+            return;
         }
         let scale = self.scale();
         if self.grid_lines {
             for &t in scale.ticks.iter().skip(1) {
                 let y = scale.y(t, h).round() as i32;
-                line(&mut g, (0, y), (w as i32 - 1, y), guide(), 3);
+                line(g, (0, y), (w as i32 - 1, y), guide(), 3);
             }
         }
-        line(
-            &mut g,
-            (0, h as i32 - 1),
-            (w as i32 - 1, h as i32 - 1),
-            guide(),
-            2,
-        );
+        line(g, (0, h as i32 - 1), (w as i32 - 1, h as i32 - 1), guide(), 2);
 
         match self.kind {
-            CartesianKind::Area | CartesianKind::Line => self.render_curves(&mut g, &scale),
-            CartesianKind::Bar => self.render_bars(&mut g, &scale),
+            CartesianKind::Area | CartesianKind::Line => self.render_curves(g, &scale),
+            CartesianKind::Bar => self.render_bars(g, &scale),
         }
         g.bloom(self.bloom);
         if self.kind != CartesianKind::Bar {
-            self.render_hover(&mut g, &scale);
+            self.render_hover(g, &scale);
         }
-        g
     }
 
     fn render_curves(&self, g: &mut PixelGrid, scale: &Scale) {
@@ -294,16 +299,11 @@ impl<'a> Cartesian<'a> {
         let n = self.len();
         let reveal = self.progress.clamp(0.0, 1.0) * w as f32;
         let grow = 0.6 + 0.4 * self.progress.clamp(0.0, 1.0) as f64;
-        // Paint bodies immediately. Only the rounded stroke rows have to
-        // survive until all fills are drawn, so outlines stay on top.
-        let columns = ((reveal as usize).saturating_add(1)).min(w);
+        // A stroke only touches its own column. Paint all bodies in
+        // that column, then the strokes, before advancing. Geometry
+        // storage is two row indices per visible series at any width.
         let visible = || self.series.iter().enumerate().filter(|(_, s)| !s.hidden);
-        let mut base = if self.stacked {
-            vec![0.0; columns]
-        } else {
-            Vec::new()
-        };
-        let mut tops = Vec::with_capacity(columns * visible().count());
+        let mut curves = Vec::with_capacity(visible().count());
         for (si, s) in visible() {
             let curve = Curve {
                 tone: s.tone,
@@ -315,23 +315,26 @@ impl<'a> Cartesian<'a> {
                     0.28
                 },
             };
-            for x in 0..columns {
-                let v = sample(&s.values, x, w, n) * grow;
-                let b = base.get(x).copied().unwrap_or(0.0);
-                if let Some(total) = base.get_mut(x) {
-                    *total += v;
-                }
-                let top = scale.y(b + v, h);
-                curve.body(g, x as i32, top, scale.y(b, h) as i32);
-                tops.push(top.round() as i32);
-            }
+            let stroke = s.tone.shade(0.78).fade(curve.alpha);
+            curves.push((s, curve, stroke, None, 0));
         }
-        for ((si, s), rows) in visible().zip(tops.chunks_exact(columns)) {
-            let stroke = s.tone.shade(0.78).fade(self.alpha_for(si));
-            let mut prev = rows[0];
-            for (x, &ty) in rows.iter().enumerate() {
-                stroke_column(g, x as i32, prev, ty, stroke);
-                prev = ty;
+        for x in 0..w {
+            if x as f32 > reveal {
+                break;
+            }
+            let mut base = 0.0;
+            for (s, curve, _, _, row) in &mut curves {
+                let v = sample(&s.values, x, w, n) * grow;
+                let top = scale.y(base + v, h);
+                curve.body(g, x as i32, top, scale.y(base, h) as i32);
+                *row = top.round() as i32;
+                if self.stacked {
+                    base += v;
+                }
+            }
+            for (_, _, stroke, prev, row) in &mut curves {
+                stroke_column(g, x as i32, prev.unwrap_or(*row), *row, *stroke);
+                *prev = Some(*row);
             }
         }
         // Data point markers on line charts.
@@ -575,7 +578,15 @@ impl PieGeometry {
             return None;
         }
         let a = dx.atan2(-dy).rem_euclid(std::f32::consts::TAU);
-        self.angles.iter().position(|(a0, a1)| a >= *a0 && a < *a1)
+        self.slice_at_angle(a)
+    }
+
+    fn slice_at_angle(&self, angle: f32) -> Option<usize> {
+        // Slice end angles are nondecreasing. Skip zero-sized slices
+        // and reject the unrevealed sector during an entrance animation.
+        let i = self.angles.partition_point(|&(_, end)| end <= angle);
+        let &(start, end) = self.angles.get(i)?;
+        (angle >= start && angle < end).then_some(i)
     }
 }
 
@@ -618,20 +629,35 @@ impl<'a> Pie<'a> {
     }
 
     pub fn render(&self, w: usize, h: usize) -> PixelGrid {
-        let geo = self.geometry(w, h);
         let mut g = PixelGrid::new(w, h);
+        self.draw(&mut g);
+        g
+    }
+
+    /// Replace the plot in an existing grid without reallocating its pixels.
+    pub fn render_into(&self, g: &mut PixelGrid) {
+        g.clear();
+        self.draw(g);
+    }
+
+    fn draw(&self, g: &mut PixelGrid) {
+        let (w, h) = (g.width(), g.height());
+        let geo = self.geometry(w, h);
         let multi = self.slices.len() > 1;
         for y in 0..h as i32 {
             for x in 0..w as i32 {
                 let (dx, dy) = (x as f32 + 0.5 - geo.center.0, y as f32 + 0.5 - geo.center.1);
                 let r = (dx * dx + dy * dy).sqrt();
+                if r < geo.inner || r > geo.radius {
+                    continue;
+                }
                 let a = dx.atan2(-dy).rem_euclid(std::f32::consts::TAU);
-                let Some(i) = geo.angles.iter().position(|(a0, a1)| a >= *a0 && a < *a1) else {
+                let Some(i) = geo.slice_at_angle(a) else {
                     continue;
                 };
                 let lift = if self.hover == Some(i) { 2.0 } else { 0.0 };
                 let outer = geo.radius - 2.0 + lift;
-                if r < geo.inner || r > outer {
+                if r > outer {
                     continue;
                 }
                 let (a0, a1) = geo.angles[i];
@@ -652,7 +678,6 @@ impl<'a> Pie<'a> {
             }
         }
         g.bloom(self.bloom);
-        g
     }
 }
 
@@ -710,11 +735,23 @@ impl<'a> Radar<'a> {
     }
 
     pub fn render(&self, w: usize, h: usize) -> PixelGrid {
-        let geo = self.geometry(w, h);
         let mut g = PixelGrid::new(w, h);
+        self.draw(&mut g);
+        g
+    }
+
+    /// Replace the plot in an existing grid without reallocating its pixels.
+    pub fn render_into(&self, g: &mut PixelGrid) {
+        g.clear();
+        self.draw(g);
+    }
+
+    fn draw(&self, g: &mut PixelGrid) {
+        let (w, h) = (g.width(), g.height());
+        let geo = self.geometry(w, h);
         let n = self.axes();
         if n < 3 {
-            return g;
+            return;
         }
         let c = (geo.center.0.round() as i32, geo.center.1.round() as i32);
         let at = |i: usize, f: f32| {
@@ -728,11 +765,11 @@ impl<'a> Radar<'a> {
         for ring in 1..=self.rings.max(1) {
             let f = ring as f32 / self.rings.max(1) as f32;
             for i in 0..n {
-                line(&mut g, at(i, f), at(i + 1, f), guide(), 2);
+                line(g, at(i, f), at(i + 1, f), guide(), 2);
             }
         }
         for i in 0..n {
-            line(&mut g, c, at(i, 1.0), guide(), 3);
+            line(g, c, at(i, 1.0), guide(), 3);
         }
         let max = self.max.unwrap_or_else(|| {
             Scale::nice(
@@ -745,30 +782,32 @@ impl<'a> Radar<'a> {
             .max
         });
         let p = self.progress.clamp(0.0, 1.0);
+        let mut pts = Vec::with_capacity(n);
+        let mut crossings = Vec::with_capacity(n);
         for (si, s) in self.series.iter().enumerate().filter(|(_, s)| !s.hidden) {
             let alpha = match self.selected {
                 Some(sel) if sel != si => 0.3,
                 _ => 1.0,
             };
-            let pts: Vec<(f32, f32)> = (0..n)
-                .map(|i| {
-                    let f = (s.values.get(i).copied().unwrap_or(0.0) / max).clamp(0.0, 1.0) as f32 * p;
-                    let (tx, ty) = geo.axis_tips[i];
-                    (
-                        geo.center.0 + (tx - geo.center.0) * f,
-                        geo.center.1 + (ty - geo.center.1) * f,
-                    )
-                })
-                .collect();
+            pts.clear();
+            for (i, &(tx, ty)) in geo.axis_tips.iter().enumerate() {
+                let f = (s.values.get(i).copied().unwrap_or(0.0) / max).clamp(0.0, 1.0) as f32 * p;
+                pts.push((
+                    geo.center.0 + (tx - geo.center.0) * f,
+                    geo.center.1 + (ty - geo.center.1) * f,
+                ));
+            }
             for y in 0..h as i32 {
-                for x in 0..w as i32 {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    if !inside(&pts, px, py) {
-                        continue;
-                    }
-                    let d = ((px - geo.center.0).powi(2) + (py - geo.center.1).powi(2)).sqrt() / geo.radius;
-                    if s.fill.covers(x, y, 0.2 + 0.55 * d) {
-                        g.set(x, y, s.tone.shade(0.32 + 0.35 * d).fade(alpha));
+                let py = y as f32 + 0.5;
+                scanline(&pts, py, &mut crossings);
+                for &[start, end] in crossings.as_chunks::<2>().0 {
+                    for x in start.max(0)..end.min(w as i32) {
+                        let px = x as f32 + 0.5;
+                        let d =
+                            ((px - geo.center.0).powi(2) + (py - geo.center.1).powi(2)).sqrt() / geo.radius;
+                        if s.fill.covers(x, y, 0.2 + 0.55 * d) {
+                            g.set(x, y, s.tone.shade(0.32 + 0.35 * d).fade(alpha));
+                        }
                     }
                 }
             }
@@ -779,11 +818,11 @@ impl<'a> Radar<'a> {
                     pts[(i + 1) % n].0.round() as i32,
                     pts[(i + 1) % n].1.round() as i32,
                 );
-                line(&mut g, a, b, stroke, 1);
+                line(g, a, b, stroke, 1);
             }
             for &(x, y) in &pts {
                 dot(
-                    &mut g,
+                    g,
                     x.round() as i32,
                     y.round() as i32,
                     stroke,
@@ -792,28 +831,52 @@ impl<'a> Radar<'a> {
             }
         }
         g.bloom(self.bloom);
-        g
     }
 }
 
-/// Even-odd point-in-polygon test.
-fn inside(poly: &[(f32, f32)], x: f32, y: f32) -> bool {
-    let mut c = false;
-    let mut j = poly.len() - 1;
-    for i in 0..poly.len() {
-        let (xi, yi) = poly[i];
-        let (xj, yj) = poly[j];
-        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-            c = !c;
+/// Compute even-odd polygon intersections once per row. Pixel centres
+/// are at x + 0.5, with the left edge included and the right excluded.
+fn scanline(poly: &[(f32, f32)], y: f32, crossings: &mut Vec<i32>) {
+    crossings.clear();
+    let mut prev = poly[poly.len() - 1];
+    for &(x, py) in poly {
+        if (py > y) != (prev.1 > y) {
+            let edge = (prev.0 - x) * (y - py) / (prev.1 - py) + x;
+            crossings.push((edge - 0.5).ceil() as i32);
         }
-        j = i;
+        prev = (x, py);
     }
-    c
+    crossings.sort_unstable();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reuse_replaces_pixels_and_skips_empty_slices() {
+        let s = [Series::new("x", Tone::Blue, [3., 8., 5., 9.])];
+        let slices = [
+            Slice::new("empty", 0., Tone::Green),
+            Slice::new("other", 2., Tone::Red),
+        ];
+        let mut pie = Pie::new(&slices);
+        pie.progress = 0.5;
+        let geo = pie.geometry(67, 45);
+        assert_eq!(geo.slice_at_angle(0.0), Some(1));
+        assert_eq!(geo.slice_at_angle(std::f32::consts::PI), None);
+        let mut g = PixelGrid::new(67, 45);
+        let area = Cartesian::new(CartesianKind::Area, &s);
+        let radar = Radar::new(&s);
+        let ptr = g.cells().as_ptr();
+        area.render_into(&mut g);
+        assert_eq!(g, area.render(67, 45));
+        radar.render_into(&mut g);
+        assert_eq!(g, radar.render(67, 45));
+        pie.render_into(&mut g);
+        assert_eq!(g, pie.render(67, 45));
+        assert_eq!(ptr, g.cells().as_ptr());
+    }
 
     #[test]
     fn nice_scale() {
