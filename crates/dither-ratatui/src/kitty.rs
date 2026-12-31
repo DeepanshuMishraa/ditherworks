@@ -128,21 +128,54 @@ impl Kitty {
     pub fn image(self, grid: &PixelGrid, cols: u16, rows: u16) -> (u32, u32, Vec<u8>) {
         let (cw, ch) = (self.cell.0 as usize, self.cell.1 as usize);
         let (w, h) = (cols as usize * cw, rows as usize * ch);
-        let mut img = vec![0u8; w * h * 4];
+        let mut img = vec![
+            0u8;
+            w.checked_mul(h)
+                .and_then(|n| n.checked_mul(4))
+                .expect("image size overflow")
+        ];
+        self.paint_band(grid, cols, rows, 0..h, &mut img);
+        (w as u32, h as u32, img)
+    }
+
+    /// Paint only the requested device rows. Dot centres use global
+    /// coordinates so antialiased edges crossing a band stay identical.
+    fn paint_band(
+        self,
+        grid: &PixelGrid,
+        cols: u16,
+        rows: u16,
+        band: std::ops::Range<usize>,
+        img: &mut [u8],
+    ) {
+        let (cw, ch) = (self.cell.0 as usize, self.cell.1 as usize);
+        let w = cols as usize * cw;
         let (sx, sy) = self.dots_per_cell();
         let (px, py) = (cw as f32 / sx as f32, ch as f32 / sy as f32);
         let radius = 0.5 * self.dot_size * px.min(py);
-        for gy in 0..(rows as usize * sy).min(grid.height()) {
+        if w == 0 || ch == 0 {
+            return;
+        }
+        // Include neighbouring cells for discs whose fringes cross a
+        // strip boundary, without scanning the entire grid per strip.
+        let margin = radius.ceil() as usize + 1;
+        let first = band.start.saturating_sub(margin) / ch;
+        let end = (band.end + margin).div_ceil(ch).min(rows as usize);
+        for gy in (first * sy)..(end * sy).min(grid.height()) {
+            let cy = (gy as f32 + 0.5) * py;
+            let y0 = ((cy - radius - 1.0).floor() as usize).max(band.start);
+            let y1 = ((cy + radius + 1.0).ceil() as usize).min(band.end);
+            if y0 >= y1 {
+                continue;
+            }
             for gx in 0..(cols as usize * sx).min(grid.width()) {
                 let Some(c) = grid.get(gx, gy) else { continue };
                 if c.a == 0 {
                     continue;
                 }
-                let (cx, cy) = ((gx as f32 + 0.5) * px, (gy as f32 + 0.5) * py);
+                let cx = (gx as f32 + 0.5) * px;
                 let x0 = (cx - radius - 1.0).floor().max(0.0) as usize;
-                let y0 = (cy - radius - 1.0).floor().max(0.0) as usize;
                 let x1 = ((cx + radius + 1.0).ceil() as usize).min(w);
-                let y1 = ((cy + radius + 1.0).ceil() as usize).min(h);
                 for y in y0..y1 {
                     for x in x0..x1 {
                         let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
@@ -150,7 +183,7 @@ impl Kitty {
                         if cover <= 0.0 {
                             continue;
                         }
-                        let i = (y * w + x) * 4;
+                        let i = ((y - band.start) * w + x) * 4;
                         let a = (c.a as f32 * cover).round() as u8;
                         if a > img[i + 3] {
                             img[i..i + 4].copy_from_slice(&[c.r, c.g, c.b, a]);
@@ -159,7 +192,48 @@ impl Kitty {
                 }
             }
         }
-        (w as u32, h as u32, img)
+    }
+
+    /// Feed the compressor one strip at a time instead of retaining a
+    /// device-sized RGBA image and reserving half that size for zlib.
+    fn compressed(self, grid: &PixelGrid, cols: u16, rows: u16) -> (u32, u32, Vec<u8>) {
+        use miniz_oxide::deflate::core::{
+            CompressorOxide, TDEFLFlush, TDEFLStatus, compress_to_output, create_comp_flags_from_zip_params,
+        };
+
+        const BAND_HEIGHT: usize = 32;
+        let w = u32::from(cols) * u32::from(self.cell.0);
+        let h = u32::from(rows) * u32::from(self.cell.1);
+        let stride = w as usize * 4;
+        let mut pixels = vec![0; stride * BAND_HEIGHT.min(h as usize)];
+        let mut z = Vec::new();
+        let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(1, 15, 0));
+        for start in (0..h as usize).step_by(BAND_HEIGHT) {
+            let end = (start + BAND_HEIGHT).min(h as usize);
+            let band = &mut pixels[..stride * (end - start)];
+            band.fill(0);
+            self.paint_band(grid, cols, rows, start..end, band);
+            let last = end == h as usize;
+            let flush = if last {
+                TDEFLFlush::Finish
+            } else {
+                TDEFLFlush::None
+            };
+            let (status, used) = compress_to_output(&mut compressor, band, flush, |bytes| {
+                z.extend_from_slice(bytes);
+                true
+            });
+            assert_eq!(used, band.len());
+            assert_eq!(
+                status,
+                if last {
+                    TDEFLStatus::Done
+                } else {
+                    TDEFLStatus::Okay
+                }
+            );
+        }
+        (w, h, z)
     }
 
     pub(crate) fn paint(self, grid: &PixelGrid, area: Rect, buf: &mut Buffer) {
@@ -239,8 +313,8 @@ impl Kitty {
                     return data;
                 }
             }
-            let (w, hpx, img) = self.image(grid, cols, rows);
-            let upload = encode(&img, w, hpx, id, cols, rows);
+            let (w, hpx, compressed) = self.compressed(grid, cols, rows);
+            let upload = encode(&compressed, w, hpx, id, cols, rows);
             let data = if embed {
                 if upload.capacity() > MAX_EMBED_BYTES {
                     return Some(Rc::new(upload));
@@ -329,8 +403,7 @@ fn image_id(area: Rect) -> u32 {
 }
 
 /// Zlib-compressed RGBA, base64'd and split into 4096-byte APC chunks.
-fn encode(rgba: &[u8], w: u32, h: u32, id: u32, cols: u16, rows: u16) -> String {
-    let z = miniz_oxide::deflate::compress_to_vec_zlib(rgba, 1);
+fn encode(z: &[u8], w: u32, h: u32, id: u32, cols: u16, rows: u16) -> String {
     // 3072 input bytes encode to one 4096-byte chunk without padding.
     let chunks = z.chunks(3072);
     let mut out = String::with_capacity(z.len().div_ceil(3) * 4 + chunks.len() * 16 + 96);
@@ -428,7 +501,8 @@ mod tests {
         let data: Vec<u8> = (0..4096)
             .flat_map(|x| dither_core::dither::hash2(x, 0).to_le_bytes())
             .collect();
-        let actual = encode(&data, 64, 64, 1, 4, 4);
+        let z = miniz_oxide::deflate::compress_to_vec_zlib(&data, 1);
+        let actual = encode(&z, 64, 64, 1, 4, 4);
         let chunks: Vec<_> = actual.split_terminator("\x1b\\").collect();
         assert!(chunks.len() > 1);
         let mut payload = String::new();
@@ -448,6 +522,25 @@ mod tests {
             &miniz_oxide::deflate::compress_to_vec_zlib(&data, 1),
         );
         assert_eq!(payload, expected);
+    }
+
+    #[test]
+    fn streamed_images_match_full_rgba_across_band_boundaries() {
+        for k in [
+            Kitty::new(10, 20),
+            Kitty::new(9, 17).dots_across(4).dot_size(1.0),
+            Kitty::new(11, 33),
+        ] {
+            let (sx, sy) = k.dots_per_cell();
+            let mut g = dither_core::Gradient::new(dither_core::Tone::Green)
+                .to(dither_core::Tone::Blue)
+                .render(40 * sx, 13 * sy);
+            g.shimmer(0.8);
+            let (w, h, raw) = k.image(&g, 40, 13);
+            let (cw, ch, z) = k.compressed(&g, 40, 13);
+            assert_eq!((w, h), (cw, ch));
+            assert_eq!(miniz_oxide::inflate::decompress_to_vec_zlib(&z).unwrap(), raw);
+        }
     }
 
     #[test]
@@ -523,7 +616,7 @@ mod tests {
         PENDING.with_borrow(|p| assert_eq!(p.len(), 1));
         let mut out = Vec::new();
         flush(&mut out).unwrap();
-        let (w, h, img) = k.image(&g, 1, 1);
+        let (w, h, img) = k.compressed(&g, 1, 1);
         assert_eq!(out, encode(&img, w, h, 123, 1, 1).as_bytes());
         CACHE.with_borrow(|c| assert!(c.iter().all(|e| e.data.is_none())));
         OUT_OF_BAND.with(|o| o.set(false));
