@@ -1,0 +1,15 @@
+namespace gallery
+
+test "gallery builds a scene and cycles through all three plots" {
+    let empty = ui.ImageId.none()
+    let gallery = Gallery { plots: [empty, empty, empty], field: empty, meter: empty }
+    let scene = ui.Scene.new<Msg>(648.0, 552.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    for i in 0..3 {
+        assert gallery.selected == i
+        let _ = scene.step(gallery, mut shell, ui.OutlineText {})
+        ui.dispatch(mut scene, mut gallery, Msg.Next)
+    }
+    assert gallery.selected == 0
+}

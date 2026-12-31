@@ -1,0 +1,77 @@
+namespace gallery
+
+@derive(Copy, Eq)
+priv enum Msg { Next }
+
+priv struct Gallery {
+    plots: Vec<ui.ImageId>
+    selected: u64 = 0
+    field: ui.ImageId
+    meter: ui.ImageId
+}
+
+priv const LABELS: [str; 3] = ["Area", "Line", "Bar"]
+
+impl ui.App<Msg> for Gallery {
+    fn draw(s: Gallery, mut v: ui.View<Msg>) {
+        v.col("gallery", ui.Box { gap: 12.0 }.with_pad_all(24.0)) { mut v =>
+            v.label("Ditherworks   /   Blood")
+            v.image("aurora", ui.Size.new(600.0, 96.0), s.field)
+            v.describe_image("Blue and purple aurora")
+            v.row("top", ui.Box { gap: 16.0 }) { mut v =>
+                v.label("Visitors   /   ${LABELS[s.selected]}")
+                v.button("next", "Next chart", .Next)
+            }
+            v.image("plot", ui.Size.new(600.0, 216.0), s.plots[s.selected])
+            v.describe_image("Desktop and mobile visitors over twelve months")
+            v.label("Monthly goal   /   72%")
+            v.image("progress", ui.Size.new(600.0, 24.0), s.meter)
+            v.describe_image("72 percent")
+        }
+    }
+
+    fn on(mut s: Gallery, msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+        match msg { .Next => s.selected = (s.selected + 1) % s.plots.len() }
+    }
+}
+
+priv fn upload(mut window: ui.Window, grid: dither.Grid) -> ui.ImageId needs { ui.WindowHost } {
+    window.upload_image(grid.rgba(), grid.width(), grid.height())
+}
+
+pub fn main() -> u8 fails { std.Overflow } {
+    provide { ui.WindowHost } {
+        let window = ui.Window.open(648.0, 552.0, "Ditherworks", .Dark, .Standard {})
+        if !window.is_open() { return 2 }
+        defer window.close()
+        let scene = ui.Scene.new<Msg>(648.0, 552.0)
+        defer scene.close()
+        let series: Vec<dither.Series> = [
+            dither.Series { tone: .Blue, values: [186.0, 305.0, 237.0, 173.0, 209.0, 214.0, 280.0, 320.0, 260.0, 290.0, 340.0, 310.0] }
+            dither.Series { tone: .Pink, fill: .Hatched, values: [80.0, 200.0, 120.0, 190.0, 130.0, 140.0, 160.0, 150.0, 210.0, 180.0, 220.0, 260.0] }
+        ]
+        let plots: Vec<ui.ImageId> = []
+        let grid = dither.Grid.new(200, 72)?
+        let kinds: [dither.Kind; 3] = [.Area, .Line, .Bar]
+        for kind in kinds {
+            grid.chart(series, dither.Chart { kind })
+            grid.bloom(.Low)
+            let image = upload(mut window, grid)
+            if image.is_none() { return 3 }
+            plots.push(image)
+        }
+        let sky = dither.Grid.new(200, 32)?
+        sky.background(dither.Background { field: .Aurora, tone: .Blue, accent: .Some(.Purple), density: 1.0 }, 1.25)
+        let field = upload(mut window, sky)
+        defer window.release_image(field)
+        let bar = dither.Grid.new(200, 8)?
+        bar.meter(0.72, .Green, .Gradient)
+        let meter = upload(mut window, bar)
+        defer window.release_image(meter)
+        if field.is_none() || meter.is_none() { return 3 }
+        let state = Gallery { plots: move plots, field, meter }
+        window.run_app(mut scene, mut state, 16)
+        for image in state.plots { window.release_image(image) }
+        0
+    }
+}
