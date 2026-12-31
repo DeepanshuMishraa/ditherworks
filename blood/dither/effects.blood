@@ -1,6 +1,6 @@
 namespace dither
 
-priv fn Rgba.fade(c: Rgba, amount: f32) -> Rgba {
+pub fn Rgba.fade(c: Rgba, amount: f32) -> Rgba {
     Rgba { a: std.f32.round(c.a.to_f32() * std.f32.clamp(amount, 0.0, 1.0)).to_u8(), ..c }
 }
 

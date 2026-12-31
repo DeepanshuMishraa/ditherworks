@@ -1,0 +1,207 @@
+namespace dither
+
+pub struct Series {
+    values: Vec<f64>
+    tone: Tone
+    fill: Fill = .Gradient
+}
+
+@derive(Copy, Eq)
+pub enum Kind { Area, Line, Bar }
+
+@derive(Copy)
+pub struct Chart {
+    kind: Kind = .Area
+    stacked: bool = false
+    progress: f32 = 1.0
+    grid_lines: bool = true
+}
+
+@derive(Copy)
+priv struct Scale {
+    max: f64
+    step: f64
+    height: f32
+}
+
+priv fn Scale.new(peak: f64, h: u64) -> Scale {
+    let high: f64 = if peak > 0.0 && std.f64.is_finite(peak) { peak } else { 1.0 }
+    let raw = high / 4.0
+    let mag = std.f64.pow(10.0, std.f64.floor(std.f64.log10(raw)))
+    let step = mag * 10.0
+    let factors: [f64; 4] = [1.0, 2.0, 2.5, 5.0]
+    for f in factors {
+        if f * mag >= raw {
+            step = f * mag
+            break
+        }
+    }
+    if step <= 0.0 { step = high }
+    Scale { max: std.f64.ceil(high / step) * step, step, height: (h - 1).to_f32() }
+}
+
+priv fn Scale.row(scale: Scale, value: f64) -> f32 {
+    scale.height - std.f64.clamp(value / scale.max, 0.0, 1.0).to_f32() * scale.height
+}
+
+priv fn sample(values: [f64], pos: f32) -> f64 {
+    let n = values.len()
+    if n == 0 { return 0.0 }
+    if n == 1 { return values[0] }
+    let f = std.f32.min(pos, (n - 1).to_f32())
+    let i = std.num.min(f.to_u64(), n - 2)
+    let t = (f - i.to_f32()).to_f64()
+    let a = values[std.u64.saturating_sub(i, 1)]
+    let b = values[i]
+    let c = values[i + 1]
+    let d = values[std.num.min(i + 2, n - 1)]
+    let v = 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t +
+        (-a + 3.0 * b - 3.0 * c + d) * t * t * t)
+    std.f64.clamp(v, std.f64.min(b, c), std.f64.max(b, c))
+}
+
+priv fn Grid.body(mut g: Grid, x: u64, top: f32, bottom: u64, tone: Tone, fill: Fill, strength: f32) {
+    let span = std.f32.max(1.0, (g.h - 1).to_f32() - top)
+    let first = std.f32.ceil(top).to_u64() + 1
+    if first > bottom { return }
+    for y in first..=bottom {
+        let t = 1.0 - (y.to_f32() - top) / span
+        if fill.covers(x, y, (0.1 + 0.9 * t) * strength) { g.set(x, y, tone.shade(0.32 + 0.4 * t)) }
+    }
+}
+
+priv fn Grid.stroke(mut g: Grid, x: u64, prev: u64, row: u64, ink: Rgba) {
+    for y in std.num.min(prev, row)..=std.num.max(prev, row) { g.set(x, y, ink) }
+}
+
+/// Draw from a borrowed sample slice. No input-sized copies or scratch buffers.
+pub fn Grid.sparkline(mut g: Grid, values: [f64], tone: Tone, progress: f32) {
+    g.clear()
+    if g.w < 2 || g.h < 2 || values.is_empty() { return }
+    let peak: f64 = 0.0
+    for v in values { peak = std.f64.max(peak, v) }
+    let scale = Scale.new(std.f64.max(peak * 1.1, 0.000000001), g.h)
+    let p = std.f32.clamp(progress, 0.0, 1.0)
+    let ink = tone.shade(0.78)
+    let prev: u64 = 0
+    for x in 0..g.w {
+        if x.to_f32() > p * g.w.to_f32() { break }
+        let v = sample(values, fraction(x, g.w) * (values.len() - 1).to_f32())
+        let top = scale.row(v * (0.6 + 0.4 * p.to_f64()))
+        g.body(x, top, g.h - 1, tone, .Gradient, 1.0)
+        let row = std.f32.round(top).to_u64()
+        g.stroke(x, if x == 0 { row } else { prev }, row, ink)
+        prev = row
+    }
+}
+
+priv fn Series.value(s: Series, i: u64) -> f64 {
+    if i < s.values.len() { s.values[i] } else { 0.0 }
+}
+
+priv fn Grid.bars(mut g: Grid, series: [Series], spec: Chart, n: u64, scale: Scale) {
+    let k: f32 = if spec.stacked { 1.0 } else { series.len().to_f32() }
+    let band = g.w.to_f32() / n.to_f32()
+    let group = std.f32.max(1.0, band * 0.72)
+    let gap: f32 = if group / k > 3.0 { 1.0 } else { 0.0 }
+    let width = std.f32.max(1.0, (group - gap * (k - 1.0)) / k)
+    for i in 0..n {
+        let left = i.to_f32() * band + (band - group) / 2.0
+        let base: f64 = 0.0
+        for s in series {
+            let v = s.value(i) * spec.progress.to_f64()
+            let top = scale.row(base + v)
+            let first = std.f32.round(top).to_u64()
+            let bottom = scale.row(base).to_u64()
+            let start = std.f32.max(0.0, std.f32.round(left)).to_u64()
+            let end = std.num.max(start + 1, std.f32.round(left + width).to_u64())
+            if first <= bottom {
+                for y in first..=bottom {
+                    let t = 1.0 - (y.to_f32() - top) / std.f32.max(1.0, scale.height - top)
+                    let ink = s.tone.shade(if y == first { 0.82 } else { 0.32 + 0.38 * t })
+                    for x in start..end {
+                        if y == first || s.fill.covers(x, y, 0.3 + 0.7 * t) { g.set(x, y, ink) }
+                    }
+                }
+            }
+            if spec.stacked { base += v } else { left += width + gap }
+        }
+    }
+}
+
+priv fn Grid.curves(mut g: Grid, series: [Series], spec: Chart, n: u64, scale: Scale) {
+    let grow = 0.6 + 0.4 * spec.progress.to_f64()
+    let reveal = spec.progress * g.w.to_f32()
+    let strength: f32 = if spec.kind == .Area { 1.0 } else { 0.28 }
+    let prev: Vec<u64> = Vec.filled(series.len(), 0)
+    let rows: Vec<u64> = Vec.filled(series.len(), 0)
+    let strokes: Vec<Rgba> = Vec.with_capacity(series.len())
+    for s in series { strokes.push(s.tone.shade(0.78)) }
+    for x in 0..g.w {
+        if x.to_f32() > reveal { break }
+        let pos = fraction(x, g.w) * (n - 1).to_f32()
+        let base: f64 = 0.0
+        for j in 0..series.len() {
+            let v = sample(series[j].values, pos) * grow
+            let top = scale.row(base + v)
+            g.body(x, top, scale.row(base).to_u64(), series[j].tone, series[j].fill, strength)
+            rows[j] = std.f32.round(top).to_u64()
+            if spec.stacked { base += v }
+        }
+        for j in 0..series.len() {
+            g.stroke(x, if x == 0 { rows[j] } else { prev[j] }, rows[j], strokes[j])
+            prev[j] = rows[j]
+        }
+    }
+    if spec.kind == .Line && g.w / n >= 6 {
+        for i in 0..n {
+            let xp = if n == 1 { g.w.to_f32() / 2.0 } else { i.to_f32() * (g.w - 1).to_f32() / (n - 1).to_f32() }
+            if xp > reveal { break }
+            let x = std.f32.round(xp).to_u64()
+            let base: f64 = 0.0
+            for j in 0..series.len() {
+                if i >= series[j].values.len() { continue }
+                let v = series[j].value(i)
+                let y = std.f32.round(scale.row((base + v) * grow)).to_u64()
+                g.dot(x, y, strokes[j], strokes[j])
+                if spec.stacked { base += v }
+            }
+        }
+    }
+}
+
+priv fn Grid.dot(mut g: Grid, x: u64, y: u64, edge: Rgba, center: Rgba) {
+    for row in std.u64.saturating_sub(y, 1)..=y + 1 {
+        for col in std.u64.saturating_sub(x, 1)..=x + 1 { g.set(col, row, edge) }
+    }
+    g.set(x, y, center)
+}
+
+/// Render the plot area. Text, interaction and animation scheduling belong to the host.
+pub fn Grid.chart(mut g: Grid, series: [Series], spec: Chart) {
+    g.clear()
+    if g.w < 2 || g.h < 2 { return }
+    let n: u64 = 0
+    for s in series { n = std.num.max(n, s.values.len()) }
+    if n == 0 { return }
+    let peak: f64 = 0.0
+    for i in 0..n {
+        let sum: f64 = 0.0
+        for s in series {
+            if spec.stacked { sum += s.value(i) } else { sum = std.f64.max(sum, s.value(i)) }
+        }
+        peak = std.f64.max(peak, sum)
+    }
+    let scale = Scale.new(peak, g.h)
+    let guide = Tone.Grey.shade(0.55).fade(0.45)
+    if spec.grid_lines {
+        let ticks = std.f64.round(scale.max / scale.step).to_u64()
+        for i in 1..=ticks {
+            let y = std.f32.round(scale.row(i.to_f64() * scale.step)).to_u64()
+            for x in 0..g.w { if x % 3 == 0 { g.set(x, y, guide) } }
+        }
+    }
+    for x in 0..g.w { if x % 2 == 0 { g.set(x, g.h - 1, guide) } }
+    let options = Chart { progress: std.f32.clamp(spec.progress, 0.0, 1.0), ..spec }
+    if spec.kind == .Bar { g.bars(series, options, n, scale) } else { g.curves(series, options, n, scale) }
+}

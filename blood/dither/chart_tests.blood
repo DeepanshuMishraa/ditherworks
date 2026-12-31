@@ -1,0 +1,22 @@
+namespace dither
+
+priv fn samples() -> Vec<Series> {
+    [
+        Series { values: [3.0, 8.0, 5.0, 9.0], tone: .Blue }
+        Series { values: [2.0, 4.0, 6.0, 3.0], tone: .Pink, fill: .Hatched }
+    ]
+}
+
+test "sparkline and grouped and stacked plots match dither-core" {
+    let s = samples()
+    let spark = Grid.new(24, 8)?
+    spark.sparkline(s[0].values, .Blue, 1.0)
+    assert std.hash.fnv1a(spark.rgba()) == 0xdd9735856cd8105f
+    let g = Grid.new(40, 20)?
+    let kinds: [Kind; 3] = [.Area, .Line, .Bar]
+    let frames: [u64; 6] = [0x929ef749059bce02, 0x41afca41d3815031, 0xcca42c17ba4039d6, 0x3eb1fc8d6abd6b6d, 0x98d7785972258bbb, 0x71ad3642a4452615]
+    for i in 0..6 {
+        g.chart(s, Chart { kind: kinds[i / 2], stacked: i % 2 == 1 })
+        assert std.hash.fnv1a(g.rgba()) == frames[i]
+    }
+}
