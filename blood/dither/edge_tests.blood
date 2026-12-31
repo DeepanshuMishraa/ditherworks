@@ -1,0 +1,43 @@
+namespace dither
+
+test "empty and one-pixel surfaces, uneven data and animation endpoints" {
+    let overflow = try Grid.new(std.u64.MAX, 2)
+    assert overflow.is_err()
+    let widths: [u64; 4] = [0, 1, 2, 31]
+    let heights: [u64; 4] = [7, 1, 0, 11]
+    let empty: Vec<Series> = []
+    let series: Vec<Series> = [
+        Series { values: [0.0, 1.0, 0.0, 2.0], tone: .Blue }
+        Series { values: [4.0], tone: .Red, fill: .Dotted }
+    ]
+    let directions: [Direction; 5] = [.Left, .Right, .Up, .Down, .Radial]
+    let matrices: [Matrix; 5] = [.Bayer2, .Bayer4, .Bayer8, .Halftone, .Noise]
+    for i in 0..4 {
+        let grid = Grid.new(widths[i], heights[i])?
+        for j in 0..5 {
+            grid.gradient(Gradient { from: .Red, direction: directions[j], matrix: matrices[j] })
+        }
+        grid.chart(series, Chart { kind: .Bar, stacked: true, progress: 0.0 })
+        grid.chart(series, Chart { kind: .Line, stacked: true, progress: 0.7 })
+        grid.radar(series, 1.0)
+        grid.chart(empty, Chart {})
+        for b in grid.rgba() { assert b == 0 }
+    }
+}
+
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+priv fn redraw(mut grid: Grid, values: [f64]) {
+    grid.gradient(Gradient { from: .Blue, to: .Some(.Purple) })
+    grid.meter(0.35, .Green, .Gradient)
+    grid.button(.Blue, .Outline, 0.3)
+    grid.background(Background { field: .Aurora, tone: .Pink }, 1.5)
+    grid.sparkline(values, .Green, 1.0)
+    grid.bloom(.Low)
+    grid.shimmer(0.5)
+}
+
+test "a reused grid redraws surfaces without heap allocations" {
+    let grid = Grid.new(64, 24)?
+    let values: Vec<f64> = [2.0, 5.0, 1.0]
+    redraw(mut grid, values)
+}
