@@ -29,7 +29,7 @@ impl PixelGrid {
         Self {
             width,
             height,
-            cells: vec![None; width * height],
+            cells: vec![None; width.checked_mul(height).expect("pixel grid size overflow")],
         }
     }
 
@@ -143,33 +143,33 @@ impl PixelGrid {
             Bloom::High => (2, 0.6),
             Bloom::Aura => (4, 0.7),
         };
-        let src = self.clone();
+        // Even the strongest glow has alpha <= 134. Only alpha > 160
+        // seeds a glow, so new pixels can never propagate into later ones.
+        debug_assert!(Rgba::WHITE.fade(0.35 + 0.25 * strength).a <= 160);
         for y in 0..self.height as i32 {
             for x in 0..self.width as i32 {
-                if src.at(x, y).is_some() {
+                if self.at(x, y).is_some() {
                     continue;
                 }
                 // Nearest lit neighbour within the radius (Chebyshev distance).
-                let mut best: Option<(i32, Rgba)> = None;
+                let threshold = Matrix::Bayer4.threshold(x, y);
                 'search: for d in 1..=radius {
+                    let glow = strength * (1.0 - (d as f32 - 1.0) / radius as f32);
+                    // Each successive ring is dimmer.
+                    if glow <= threshold {
+                        break;
+                    }
                     for oy in -d..=d {
-                        for ox in -d..=d {
-                            if ox.abs() != d && oy.abs() != d {
-                                continue;
-                            }
-                            if let Some(c) = src.at(x + ox, y + oy)
+                        // Only the top and bottom edges span the whole ring.
+                        let step = if oy.abs() == d { 1 } else { 2 * d };
+                        for ox in (-d..=d).step_by(step as usize) {
+                            if let Some(c) = self.at(x + ox, y + oy)
                                 && c.a > 160
                             {
-                                best = Some((d, c));
+                                self.set(x, y, c.fade(0.35 + 0.25 * glow));
                                 break 'search;
                             }
                         }
-                    }
-                }
-                if let Some((d, c)) = best {
-                    let glow = strength * (1.0 - (d as f32 - 1.0) / radius as f32);
-                    if Matrix::Bayer4.on(x, y, glow) {
-                        self.set(x, y, c.fade(0.35 + 0.25 * glow));
                     }
                 }
             }
@@ -355,6 +355,38 @@ mod tests {
         for y in 0..8 {
             for x in 0..16 {
                 assert_eq!(a.get(x, y).is_some(), g.get(x, y).is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn bloom_uses_only_original_bright_pixels_in_scan_order() {
+        let mut src = PixelGrid::new(21, 17);
+        src.set(5, 6, Rgba::WHITE);
+        src.set(7, 6, Rgba::BLACK.with_alpha(161));
+        src.set(11, 6, Rgba::WHITE.with_alpha(160));
+        src.set(20, 16, Rgba::WHITE);
+        for (mode, radius, strength) in [
+            (Bloom::Low, 1, 0.45),
+            (Bloom::High, 2, 0.6),
+            (Bloom::Aura, 4, 0.7),
+        ] {
+            let mut actual = src.clone();
+            actual.bloom(mode);
+            for y in 0..17 {
+                for x in 0..21 {
+                    let nearest = src
+                        .runs()
+                        .filter(|r| r.color.a > 160)
+                        .map(|r| ((r.x as i32 - x).abs().max((r.y as i32 - y).abs()), r.color))
+                        .min_by_key(|&(d, _)| d);
+                    let expected = src.at(x, y).or_else(|| {
+                        let (d, c) = nearest?;
+                        let glow = strength * (1.0 - (d as f32 - 1.0) / radius as f32);
+                        (d <= radius && Matrix::Bayer4.on(x, y, glow)).then(|| c.fade(0.35 + 0.25 * glow))
+                    });
+                    assert_eq!(actual.at(x, y), expected, "{mode:?} at {x},{y}");
+                }
             }
         }
     }
