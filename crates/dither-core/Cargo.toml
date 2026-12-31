@@ -12,3 +12,7 @@ keywords = ["dither", "dithering", "graphics", "pixel-art", "charts"]
 categories = ["graphics", "multimedia::images", "rendering"]
 
 [dependencies]
+
+[[bench]]
+name = "render"
+harness = false
