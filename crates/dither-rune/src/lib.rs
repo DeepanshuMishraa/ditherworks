@@ -21,7 +21,6 @@ use std::{
     cell::RefCell,
     collections::VecDeque,
     hash::{DefaultHasher, Hash, Hasher},
-    sync::LazyLock,
 };
 
 pub use dither_core::{
@@ -30,27 +29,13 @@ pub use dither_core::{
 };
 use rune::{Color, El, Shape, el};
 
-/// sRGB byte to linear light, the space Rune's [`Color`] uses.
-fn linear(v: u8) -> f32 {
-    static TABLE: LazyLock<[f32; 256]> = LazyLock::new(|| {
-        std::array::from_fn(|i| {
-            let c = i as f32 / 255.0;
-            if c <= 0.040_45 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    });
-    TABLE[v as usize]
-}
-
 /// A dither-core colour as a Rune colour.
 pub fn color(c: Rgba) -> Color {
+    let [r, g, b] = c.linear_rgb();
     Color {
-        r: linear(c.r),
-        g: linear(c.g),
-        b: linear(c.b),
+        r,
+        g,
+        b,
         a: f32::from(c.a) / 255.0,
     }
 }
