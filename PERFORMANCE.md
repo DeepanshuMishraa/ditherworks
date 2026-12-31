@@ -48,8 +48,26 @@ need to retain, sized to the dot count.
 - With `kitty::flush`, unchanged placements keep a fingerprint after upload.
   Repeated draws of a placement before a flush replace its pending upload.
   The embedded fallback limits cached encoded data to 8 MiB per thread.
-  Changed images still need temporary RGBA and compression buffers.
+  The upload path compresses 32 device rows at a time. Calling
+  `Kitty::image` explicitly still returns the complete RGBA buffer.
 - Blood's `Grid` uses four bytes per dot. The Blood tests enforce zero heap
   allocations and zero buffer copies when reusing the grid for gradients,
   meters, buttons, animated backgrounds, sparklines, bloom and shimmer.
   Multi-series and circular plots use temporary geometry buffers.
+
+
+## Terminal upload measurement
+
+In a separate release-mode Ratatui consumer, a changed 1600×1000 kitty image
+requested **10,210,481 bytes** per frame before strip compression
+([`b119614`](https://github.com/DeepanshuMishraa/ditherworks/commit/b119614))
+and **1,483,895 bytes** after
+([`54a55d5`](https://github.com/DeepanshuMishraa/ditherworks/commit/54a55d5)).
+An unchanged image requested 16 bytes per frame in both runs. These are
+cumulative allocations using the same counter as the core benchmark.
+
+The test used 160×50 cells, `Kitty::new(10, 20)`, a purple-to-blue gradient,
+a reused Ratatui buffer and one changed pixel per frame. Each frame called
+`Raster::paint` and `kitty::flush` with an I/O sink. This measures client-side
+rendering and encoding, excluding terminal transport and display. The Rust
+tests decompress streamed images and compare them against `Kitty::image`.

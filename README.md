@@ -104,6 +104,12 @@ Use `blood map --sig 'dither.*'` to see the full API.
 
 ## Rust installation
 
+To use the latest rendering improvements from `main`, add your chosen crate from Git.
+For example, `cargo add dither-core --git https://github.com/DeepanshuMishraa/ditherworks`.
+Existing crate names and imports are unchanged.
+
+For published releases, use Cargo’s registry commands.
+
 ```sh
 # Desktop (GPUI Kit)
 cargo add dither-gpui gpui-kit@=0.7.3
