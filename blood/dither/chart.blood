@@ -205,3 +205,161 @@ pub fn Grid.chart(mut g: Grid, series: [Series], spec: Chart) {
     let options = Chart { progress: std.f32.clamp(spec.progress, 0.0, 1.0), ..spec }
     if spec.kind == .Bar { g.bars(series, options, n, scale) } else { g.curves(series, options, n, scale) }
 }
+
+@derive(Copy)
+pub struct Slice {
+    value: f64
+    tone: Tone
+    fill: Fill = .Gradient
+}
+
+@derive(Copy)
+pub struct Pie {
+    inner_radius: f32 = 0.0
+    progress: f32 = 1.0
+    hover: Option<u64> = .None
+}
+
+priv const TAU: f32 = 6.283185307
+
+/// A positive inner radius cuts a donut hole. Angles start at twelve o'clock.
+pub fn Grid.pie(mut g: Grid, slices: [Slice], spec: Pie) {
+    g.clear()
+    if g.w == 0 || g.h == 0 { return }
+    let total: f64 = 0.0
+    for s in slices { total += std.f64.max(0.0, s.value) }
+    if total <= 0.0 || !std.f64.is_finite(total) { return }
+    let sweep = TAU * std.f32.clamp(spec.progress, 0.0, 1.0)
+    let angles: Vec<f32> = Vec.with_capacity(slices.len() + 1)
+    let end: f32 = 0.0
+    angles.push(end)
+    for s in slices {
+        end += (std.f64.max(0.0, s.value) / total).to_f32() * sweep
+        angles.push(end)
+    }
+    let radius = std.f32.max(1.0, std.num.min(g.w, g.h).to_f32() / 2.0 - 2.5)
+    let inner = radius * std.f32.clamp(spec.inner_radius, 0.0, 0.95)
+    for y in 0..g.h {
+        for x in 0..g.w {
+            let dx = x.to_f32() + 0.5 - g.w.to_f32() / 2.0
+            let dy = y.to_f32() + 0.5 - g.h.to_f32() / 2.0
+            let r = std.f32.sqrt(dx * dx + dy * dy)
+            if r < inner || r > radius { continue }
+            let angle = std.f32.rem_euclid(std.f32.atan2(dx, -dy), TAU)
+            let lo: u64 = 0
+            let hi = slices.len()
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if angle >= angles[mid + 1] { lo = mid + 1 } else { hi = mid }
+            }
+            if lo == slices.len() { continue }
+            let active = spec.hover == .Some(lo)
+            let outer = if active { radius } else { radius - 2.0 }
+            if r > outer { continue }
+            if slices.len() > 1 && std.f32.min(angle - angles[lo], angles[lo + 1] - angle) * r < 0.9 { continue }
+            let t = std.f32.clamp((r - inner) / std.f32.max(1.0, outer - inner), 0.0, 1.0)
+            let rim = outer - r < 1.2
+            if rim || slices[lo].fill.covers(x, y, 0.3 + 0.7 * t) {
+                let ink = slices[lo].tone.shade(if rim { 0.8 } else { 0.3 + 0.4 * t })
+                g.set(x, y, if spec.hover.is_some() && !active { ink.fade(0.5) } else { ink })
+            }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct Point { x: f32, y: f32 }
+
+priv fn Point.toward(p: Point, tip: Point, amount: f32) -> Point {
+    Point { x: p.x + (tip.x - p.x) * amount, y: p.y + (tip.y - p.y) * amount }
+}
+
+priv fn Grid.line(mut g: Grid, a: Point, b: Point, ink: Rgba, dash: u64) {
+    let x = std.f32.round(a.x).to_i64()
+    let y = std.f32.round(a.y).to_i64()
+    let tx = std.f32.round(b.x).to_i64()
+    let ty = std.f32.round(b.y).to_i64()
+    let dx = std.num.max(x, tx) - std.num.min(x, tx)
+    let dy = std.num.min(y, ty) - std.num.max(y, ty)
+    let err = dx + dy
+    let step: u64 = 0
+    loop {
+        if step % dash == 0 && x >= 0 && y >= 0 { g.set(x.to_u64(), y.to_u64(), ink) }
+        if x == tx && y == ty { break }
+        let twice = 2 * err
+        if twice >= dy {
+            err += dy
+            x += if x < tx { 1 } else { -1 }
+        }
+        if twice <= dx {
+            err += dx
+            y += if y < ty { 1 } else { -1 }
+        }
+        step += 1
+    }
+}
+
+priv fn inside(points: [Point], x: f32, y: f32) -> bool {
+    let hit = false
+    let prev = points[points.len() - 1]
+    for p in points {
+        if (p.y > y) != (prev.y > y) && x < (prev.x - p.x) * (y - p.y) / (prev.y - p.y) + p.x {
+            hit = !hit
+        }
+        prev = p
+    }
+    hit
+}
+
+/// Four rings, one spoke per observation. Shorter series are padded with zeros.
+pub fn Grid.radar(mut g: Grid, series: [Series], progress: f32) {
+    g.clear()
+    if g.w < 4 || g.h < 4 { return }
+    let n: u64 = 0
+    let peak: f64 = 0.0
+    for s in series {
+        n = std.num.max(n, s.values.len())
+        for v in s.values { peak = std.f64.max(peak, v) }
+    }
+    if n < 3 { return }
+    let scale = Scale.new(peak, g.h)
+    let center = Point { x: g.w.to_f32() / 2.0, y: g.h.to_f32() / 2.0 }
+    let radius = std.f32.max(1.0, std.num.min(g.w, g.h).to_f32() / 2.0 - 2.0)
+    let tips: Vec<Point> = Vec.with_capacity(n)
+    for i in 0..n {
+        let angle = -TAU / 4.0 + TAU * i.to_f32() / n.to_f32()
+        let (sin, cos) = std.f32.sin_cos(angle)
+        tips.push(Point { x: center.x + cos * radius, y: center.y + sin * radius })
+    }
+    let guide = Tone.Grey.shade(0.55).fade(0.45)
+    for i in 0..n {
+        for ring in 1..=4 {
+            let t = ring.to_f32() / 4.0
+            g.line(center.toward(tips[i], t), center.toward(tips[(i + 1) % n], t), guide, 2)
+        }
+        g.line(center, tips[i], guide, 3)
+    }
+    let points: Vec<Point> = Vec.with_capacity(n)
+    for s in series {
+        points.clear()
+        for i in 0..n {
+            let t = std.f64.clamp(s.value(i) / scale.max, 0.0, 1.0).to_f32() * std.f32.clamp(progress, 0.0, 1.0)
+            points.push(center.toward(tips[i], t))
+        }
+        for y in 0..g.h {
+            for x in 0..g.w {
+                let px = x.to_f32() + 0.5
+                let py = y.to_f32() + 0.5
+                if !inside(points, px, py) { continue }
+                let dx = px - center.x
+                let dy = py - center.y
+                let d = std.f32.sqrt(dx * dx + dy * dy) / radius
+                if s.fill.covers(x, y, 0.2 + 0.55 * d) { g.set(x, y, s.tone.shade(0.32 + 0.35 * d)) }
+            }
+        }
+        let stroke = s.tone.shade(0.8)
+        let highlight = s.tone.shade(0.97)
+        for i in 0..n { g.line(points[i], points[(i + 1) % n], stroke, 1) }
+        for p in points { g.dot(std.f32.round(p.x).to_u64(), std.f32.round(p.y).to_u64(), stroke, highlight) }
+    }
+}

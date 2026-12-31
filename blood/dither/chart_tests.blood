@@ -20,3 +20,12 @@ test "sparkline and grouped and stacked plots match dither-core" {
         assert std.hash.fnv1a(g.rgba()) == frames[i]
     }
 }
+
+test "donut and radar match dither-core" {
+    let slices: [Slice; 2] = [Slice { value: 3.0, tone: .Blue }, Slice { value: 2.0, tone: .Pink }]
+    let g = Grid.new(40, 40)?
+    g.pie(slices, Pie { inner_radius: 0.5 })
+    assert std.hash.fnv1a(g.rgba()) == 0xa2f468c76d820f29
+    g.radar(samples(), 1.0)
+    assert std.hash.fnv1a(g.rgba()) == 0x5f00fb531b099217
+}
