@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dither-kit-rs</title>
+  <title>Ditherworks</title>
   <meta name="description" content="Ordered-dither charts, buttons, gradients and backgrounds for GPUI, Rune and Ratatui. One engine, identical pixels everywhere.">
   <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
-  <meta property="og:title" content="dither-kit-rs">
-  <meta property="og:description" content="Dithered interfaces for Rust: GPUI, Rune and Ratatui.">
+  <meta property="og:title" content="Ditherworks">
+  <meta property="og:description" content="Dithered charts and controls for desktop and terminal apps.">
   <meta property="og:image" content="https://dither.dipxsy.app/preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -20,16 +20,16 @@
 <body>
   <header class="top">
     <div class="wrap top-inner">
-      <a class="mark" href="#" aria-label="dither-kit-rs home">
+      <a class="mark" href="#" aria-label="Ditherworks home">
         <canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>
-        <span>dither-kit-rs</span>
+        <span>Ditherworks</span>
       </a>
       <nav class="nav" aria-label="Primary">
         <a class="nav-link" href="#components">Components</a>
         <a class="nav-link" href="#frontends">Frontends</a>
         <a class="nav-link" href="#install">Install</a>
-        <a class="gh" href="https://github.com/DeepanshuMishraa/dither-kit-rs" aria-label="dither-kit-rs on GitHub">
-          <span class="gh-stars" data-gh-stars="DeepanshuMishraa/dither-kit-rs"><svg class="gh-stars-logo" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span class="gh-stars-count" aria-hidden="true"><span class="gh-stars-number"></span><span class="gh-stars-particles"><svg class="gh-stars-star" width="13" height="13" viewBox="0 0 24 24"><path class="o" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/><path class="f" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg></span></span></span>
+        <a class="gh" href="https://github.com/DeepanshuMishraa/ditherworks" aria-label="Ditherworks on GitHub">
+          <span class="gh-stars" data-gh-stars="DeepanshuMishraa/ditherworks"><svg class="gh-stars-logo" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span class="gh-stars-count" aria-hidden="true"><span class="gh-stars-number"></span><span class="gh-stars-particles"><svg class="gh-stars-star" width="13" height="13" viewBox="0 0 24 24"><path class="o" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/><path class="f" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg></span></span></span>
         </a>
       </nav>
     </div>
@@ -39,7 +39,7 @@
     <!-- Hero -->
     <section class="wrap hero">
       <p class="eyebrow"><span class="dot" aria-hidden="true"></span>GPUI Kit · Ratatui · Rune</p>
-      <h1>Dithered interfaces<br>for Rust.</h1>
+      <h1>Dithered interfaces<br>for any surface.</h1>
       <p class="lede">Charts, buttons, gradients and backgrounds built from ordered dither. One engine draws the same pixels on the desktop and in the terminal.</p>
       <div class="actions">
         <button type="button" class="install" data-copy="cargo add dither-gpui" aria-label="Copy install command">
@@ -84,7 +84,7 @@
         <div>
           <p class="kicker">Components</p>
           <h2>Everything you need for a textured UI.</h2>
-          <p class="sub">Charts, controls and surfaces. Each one is available in every frontend. Hover around, they respond.</p>
+          <p class="sub">Charts, controls and surfaces. Hover over the demos to try them.</p>
         </div>
         <span class="toggles">
           <button type="button" class="chip" data-shimmer-toggle aria-pressed="false">Shimmer</button>
@@ -292,10 +292,10 @@ cargo add dither-core                   # anything else</code></pre>
         <li>
           <h3>Or ask your agent</h3>
           <p>Install the agent skill, then ask Claude Code, Cursor or Codex to add dithering to a screen.</p>
-          <pre class="cmd"><code class="language-sh">npx skills add DeepanshuMishraa/dither-kit-rs</code></pre>
+          <pre class="cmd"><code class="language-sh">npx skills add DeepanshuMishraa/ditherworks</code></pre>
           <details class="more">
             <summary>Full prompt for agents without skills</summary>
-            <pre class="wrap-text"><code>Read the dither-kit-rs guide at https://dither.dipxsy.app/ and the skill reference at https://github.com/DeepanshuMishraa/dither-kit-rs/blob/main/.agents/skills/dither-kit-rs/SKILL.md before making changes.
+            <pre class="wrap-text"><code>Read the Ditherworks guide at https://dither.dipxsy.app/ and the skill reference at https://github.com/DeepanshuMishraa/ditherworks/blob/main/.agents/skills/ditherworks/SKILL.md before making changes.
 
 First inspect this repository: identify its Rust framework, workspace layout, MSRV, design conventions, and the screen or component that should use dithering. Choose the frontend that matches the code already here (GPUI Kit, Ratatui or Rune). If none fits, use dither-core and paint its PixelGrid with the existing renderer.
 
@@ -319,7 +319,7 @@ dither_rune::dots(DotStyle::Round, || view(state, cx))  // Rune</code></pre>
           <summary>Rune setup (Git only)</summary>
           <p>Needs Rust 1.99.1+. Put both dependencies and all five patches in your workspace root, on the same revision. Cargo does not inherit patches from dependencies. On Linux, install <code>libxkbcommon-dev</code> and <code>libwayland-dev</code>.</p>
           <pre><code class="language-toml">[dependencies]
-dither-rune = { git = "https://github.com/DeepanshuMishraa/dither-kit-rs", package = "dither-rune" }
+dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
 
 [patch.crates-io]
@@ -328,7 +328,7 @@ parley_engine = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c
 wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
 accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
 accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }</code></pre>
-          <p>See Rune's <a href="https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#depending-on-rune">setup guide</a> and the <a href="https://github.com/DeepanshuMishraa/dither-kit-rs/blob/main/crates/dither-rune/examples/gallery.rs">dither-rune gallery</a>.</p>
+          <p>See Rune's <a href="https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#depending-on-rune">setup guide</a> and the <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/crates/dither-rune/examples/gallery.rs">dither-rune gallery</a>.</p>
         </details>
         <details class="more">
           <summary>Terminal rasters</summary>
@@ -364,7 +364,7 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
 
   <footer class="foot">
     <div class="wrap foot-inner">
-      <span class="mark small"><canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>dither-kit-rs</span>
+      <span class="mark small"><canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>Ditherworks</span>
       <span class="muted">MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · Built on <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
     </div>
   </footer>

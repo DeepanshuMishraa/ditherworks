@@ -1,6 +1,6 @@
 //! Threshold matrices and fill styles.
 //!
-//! Everything in dither-kit is *ordered* dithering: a continuous intensity
+//! Everything in Ditherworks is *ordered* dithering: a continuous intensity
 //! (0..1) becomes on/off pixels by comparing it against a position-dependent
 //! threshold. Ordered dithering is stateless per pixel, so it is cheap,
 //! deterministic, stable across frames (no shimmer while animating), and

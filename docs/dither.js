@@ -1,4 +1,4 @@
-// dither-kit-rs docs: a faithful JavaScript port of the dither-core engine.
+// Ditherworks docs: a faithful JavaScript port of the dither-core engine.
 // The pixels drawn on this page follow the same rules the Rust crates use.
 (() => {
   'use strict';
@@ -449,7 +449,7 @@
   const swatch = tone => `<span class="sw" style="background:${color(tone, 0.6, 1)}"></span>`;
 
   // Logo
-  $$('[data-demo="logo"]').forEach(c => demo(c, c.getBoundingClientRect().width / 8 || 2.25, () => avatar('dither-kit-rs')));
+  $$('[data-demo="logo"]').forEach(c => demo(c, c.getBoundingClientRect().width / 8 || 2.25, () => avatar('Ditherworks')));
 
   // Hero chart
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

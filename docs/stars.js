@@ -50,7 +50,7 @@
       el.style.setProperty('--fill', '1');
       el.classList.add('is-complete');
       const link = el.closest('a');
-      if (link && !link.querySelector('span:not([class])')) link.setAttribute('aria-label', `dither-kit-rs on GitHub, ${target} stars`);
+      if (link && !link.querySelector('span:not([class])')) link.setAttribute('aria-label', `Ditherworks on GitHub, ${target} stars`);
     };
     el.classList.add('is-loaded');
     if (reduced || target === 0) return done();

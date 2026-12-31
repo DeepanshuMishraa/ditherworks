@@ -1,4 +1,4 @@
-//! dither-kit gallery for GPUI Kit.
+//! Ditherworks gallery for GPUI Kit.
 //!
 //! Run with: `cargo run -p dither-gpui --example gallery`
 //! Add `-- --animate` to start with the dots shimmering (or flip the
@@ -130,7 +130,7 @@ impl Render for Gallery {
                     .bg(theme.popover.opacity(0.92))
                     .border_1()
                     .border_color(theme.border)
-                    .child(div().text_xl().font_weight(FontWeight::BOLD).child("dither-kit"))
+                    .child(div().text_xl().font_weight(FontWeight::BOLD).child("Ditherworks"))
                     .child(
                         div()
                             .text_sm()
@@ -559,7 +559,7 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(size(px(1240.0), px(900.0)), cx)),
             titlebar: Some(TitlebarOptions {
-                title: Some("dither-kit gallery".into()),
+                title: Some("Ditherworks gallery".into()),
                 ..Default::default()
             }),
             ..Default::default()

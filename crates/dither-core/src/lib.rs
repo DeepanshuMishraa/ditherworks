@@ -1,11 +1,11 @@
 //! # dither-core
 //!
-//! Renderer-neutral engine behind dither-kit-rs: ordered dithering, named
+//! Renderer-neutral engine behind Ditherworks: ordered dithering, named
 //! tones with perceptual shade ramps, and rasterizers for charts, gradients,
 //! backgrounds, buttons, avatars, and meters. Everything draws into a
-//! [`PixelGrid`]; the `dither-gpui` and `dither-ratatui` crates paint it.
+//! [`PixelGrid`]; GPUI, Ratatui and Rune paint it.
 //!
-//! No dependencies, no allocation per frame beyond the grid itself, and
+//! No dependencies and
 //! fully deterministic output, so snapshots and tests are stable.
 
 pub mod chart;

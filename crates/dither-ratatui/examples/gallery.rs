@@ -1,4 +1,4 @@
-//! Interactive dither-kit gallery for the terminal.
+//! Interactive Ditherworks gallery for the terminal.
 //!
 //! Run with: `cargo run -p dither-ratatui --example gallery`
 //! Needs a truecolor terminal. Mouse hover/click is supported.
@@ -332,7 +332,7 @@ fn draw(f: &mut Frame, app: &mut App) {
     f.render_widget(
         Line::from(vec![
             Span::styled(
-                " ▚ dither-kit ",
+                " ▚ Ditherworks ",
                 Style::default()
                     .fg(dither_ratatui::raster::color(Tone::Green.base()))
                     .bold(),

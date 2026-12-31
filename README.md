@@ -1,20 +1,20 @@
 <img src="assets/icon.svg" width="56" height="56" alt="">
 
-# dither-kit-rs
+# Ditherworks
 
-**Ordered-dither charts, buttons, gradients and backgrounds for Rust UIs.**
+**Ordered-dither charts, buttons, gradients and backgrounds for desktop and terminal interfaces.**
 One rendering engine, three frontends: [GPUI Kit](https://gpui-kit.com) and
 [Rune](https://github.com/anomalyco/rune) for native desktop apps, and
 [Ratatui](https://ratatui.rs) for the terminal.
 
-[Documentation](https://deepanshumishraa.github.io/dither-kit-rs/) ·
+[Documentation](https://dither.dipxsy.app/) ·
 [GPUI gallery](crates/dither-gpui/examples/gallery.rs) ·
 [Terminal gallery](crates/dither-ratatui/examples/gallery.rs) ·
 [Rune gallery](crates/dither-rune/examples/gallery.rs)
 
-![Every dither-kit-rs surface, rendered from the core engine](assets/preview.png)
+![Every Ditherworks surface, rendered from the core engine](assets/preview.png)
 
-<sub>The exact pixel grids both frontends paint. Regenerate with
+<sub>The exact pixel grids the Rust frontends paint. Regenerate with
 `cargo run -p dither-core --example preview -- preview.ppm`.</sub>
 
 ---
@@ -23,8 +23,8 @@ One rendering engine, three frontends: [GPUI Kit](https://gpui-kit.com) and
 
 Dithering turns smooth values into patterns of lit and unlit pixels. It is an old print and
 display technique, and it gives interfaces a crisp, tactile texture that flat fills and
-gradients do not have. dither-kit-rs brings the look of the React
-[dither-kit](https://github.com/Boring-Software-Inc/dither-kit) to Rust, and adds terminal support.
+gradients do not have. Ditherworks brings the look of the React
+[dither-kit](https://github.com/Boring-Software-Inc/dither-kit) to desktop and terminal apps.
 
 - **One look everywhere.** Every component rasterizes into the same `PixelGrid`. A chart in a
   desktop window and the same chart in a terminal come from identical pixels.
@@ -79,7 +79,7 @@ cargo add dither-ratatui ratatui@0.30
 # every patch below. These entries belong in your app workspace's root
 # Cargo.toml; Cargo does not inherit patches from dependencies.
 [dependencies]
-dither-rune = { git = "https://github.com/DeepanshuMishraa/dither-kit-rs", package = "dither-rune" }
+dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
 
 [patch.crates-io]
@@ -103,12 +103,12 @@ A plain `cargo build` at the repo root leaves `dither-rune` out; build its galle
 
 ## Agent skill
 
-dither-kit-rs ships an [agent skill](.agents/skills/dither-kit-rs/SKILL.md) that teaches coding
+Ditherworks ships an [agent skill](.agents/skills/ditherworks/SKILL.md) that teaches coding
 agents (Claude Code, Cursor, Codex and others) the components, builders and conventions.
 Install it into your project with:
 
 ```sh
-npx skills add DeepanshuMishraa/dither-kit-rs
+npx skills add DeepanshuMishraa/ditherworks
 ```
 
 ## Quick start: GPUI Kit
@@ -282,7 +282,7 @@ the upstream [Rune view guide](https://github.com/anomalyco/rune/blob/30c564251a
 
 ## The vocabulary
 
-Both frontends share these types from `dither-core`:
+The Rust frontends share these types from `dither-core`:
 
 | Type | Values |
 | --- | --- |

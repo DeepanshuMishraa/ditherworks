@@ -1,8 +1,8 @@
 //! # dither-rune
 //!
 //! A [Rune](https://github.com/anomalyco/rune) frontend for
-//! [dither-kit-rs](https://github.com/DeepanshuMishraa/dither-kit-rs). Every
-//! dither-kit component rasterizes into a [`PixelGrid`] in `dither-core`;
+//! [Ditherworks](https://github.com/DeepanshuMishraa/ditherworks). Every
+//! Ditherworks component rasterizes into a [`PixelGrid`] in `dither-core`;
 //! this crate paints that grid as a Rune [`Shape`] (one rectangle per
 //! horizontal run of equal pixels, as `dither-gpui` paints GPU quads), so
 //! dots stay crisp at any scale and nothing is resampled.
@@ -49,7 +49,7 @@ pub fn color(c: Rgba) -> Color {
     }
 }
 
-/// The dither-kit tone nearest a Rune colour: its OKLCH hue, or grey when
+/// The Ditherworks tone nearest a Rune colour: its OKLCH hue, or grey when
 /// the colour has almost no chroma.
 pub fn tone(c: Color) -> Tone {
     let [_, a, b, _] = c.to_oklab();
@@ -269,7 +269,7 @@ pub fn meter(key: &str, dot: f32, value: f32, tone: Tone, fill: Fill) -> El {
     })
 }
 
-/// dither-kit's 8×8 identicon for `name`, `size` points square.
+/// Ditherworks’ 8×8 identicon for `name`, `size` points square.
 pub fn avatar(name: &str, size: f32, hue: Option<f32>) -> El {
     let mut hasher = DefaultHasher::new();
     let style = current_dots();

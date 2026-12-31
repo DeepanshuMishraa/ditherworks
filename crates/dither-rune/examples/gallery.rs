@@ -183,7 +183,7 @@ fn hero(s: &State) -> El {
                 .radius(8.0)
                 .fill(t.card)
                 .border(1.0, t.card_border)
-                .child(text("dither-kit").font(type_::TITLE).color(t.text))
+                .child(text("Ditherworks").font(type_::TITLE).color(t.text))
                 .child(
                     text("Ordered-dither charts, meters and surfaces for Rune.")
                         .font(type_::BODY)
@@ -439,6 +439,6 @@ fn main() {
                 s.paused = true;
             }),
         ],
-        ..AppSpec::new("dither-kit gallery", (900.0, 760.0), State::default, view)
+        ..AppSpec::new("Ditherworks gallery", (900.0, 760.0), State::default, view)
     });
 }

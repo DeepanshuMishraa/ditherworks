@@ -1,12 +1,12 @@
 ---
-name: dither-kit-rs
-description: Build ordered-dither charts, buttons, gradients, animated backgrounds, avatars and meters in Rust UIs with dither-kit-rs. Use when a Rust project depends on (or should depend on) dither-core, dither-gpui, dither-ratatui or dither-rune, or when the user asks for dithered / pixel / retro-textured components in GPUI Kit, Rune or Ratatui apps.
+name: ditherworks
+description: Build ordered-dither charts, buttons, gradients, animated backgrounds, avatars and meters in desktop and terminal apps with Ditherworks. Use when a Rust project depends on (or should depend on) dither-core, dither-gpui, dither-ratatui or dither-rune, or when the user asks for dithered / pixel / retro-textured components in GPUI Kit, Rune or Ratatui apps.
 ---
 
-# dither-kit-rs
+# Ditherworks
 
 One renderer-neutral engine (`dither-core`) rasterizes every component into a `PixelGrid`;
-two thin frontends paint it:
+three Rust frontends paint it.
 
 | Crate | Use for | Add with |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Rules that matter:
 - MSRV is **Rust 1.95**, edition 2024.
 - `dither-gpui` requires `gpui-kit` pinned to **exactly `=0.7.3`** (the version `gpui-motion-kit 0.5` is built against). Do not bump it.
 - `dither-ratatui` needs a **truecolor terminal**. `Raster::current()` auto-picks kitty graphics (real round dots; kitty and Ghostty, not in tmux) or braille (2×4 dots per cell) elsewhere. `Raster::HalfBlock` is the old `▀` mode. Override with `Raster::set_default(..)`, per widget with `.raster(..)`, or with `DITHER_RASTER=kitty|braille|halfblock`. Call `dither_ratatui::kitty::flush(&mut stdout)` after each `terminal.draw(..)` so kitty uploads can't be lost under overlays.
-- Both frontends re-export the core as `dither_core`; do not add `dither-core` separately unless you use it directly.
+- GPUI and Ratatui re-export the core as `dither_core`; do not add `dither-core` separately unless you use it directly.
 - On Linux, GPUI needs `libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1` and a Vulkan driver.
 
 ## Rune (`dither-rune`)
@@ -34,7 +34,7 @@ inherited. This frontend requires Rust **1.99.1+** (the rest of this workspace u
 
 ```toml
 [dependencies]
-dither-rune = { git = "https://github.com/DeepanshuMishraa/dither-kit-rs", package = "dither-rune" }
+dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
 
 [patch.crates-io]
@@ -54,11 +54,11 @@ scheduling. For backgrounds, derive a bounded frame with `dither_rune::frame(tim
 fps)` and use it as an input to `background`; schedule modest redraws and stop when
 reduced motion is enabled. `dither_rune::shimmer(frame, fps, || view)` makes every canvas built
 inside the closure shimmer, and `dither_rune::dots(DotStyle::Round, || view)` draws round dots
-instead of square pixels. See the [Rune gallery](https://github.com/DeepanshuMishraa/dither-kit-rs/blob/main/crates/dither-rune/examples/gallery.rs),
+instead of square pixels. See the [Rune gallery](https://github.com/DeepanshuMishraa/ditherworks/blob/main/crates/dither-rune/examples/gallery.rs),
 [Rune dependency setup](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#depending-on-rune)
 and [Rune hello example](https://github.com/anomalyco/rune/tree/30c564251a9c0e2687720a5b12c903af04d5f2b1/examples/hello).
 
-## Shared vocabulary (`dither_core`, in both preludes)
+## Shared vocabulary (`dither_core`, in the Rust preludes)
 
 | Type | Values |
 | --- | --- |
@@ -215,6 +215,6 @@ every frontend's `shimmer` flag uses.
 
 ## Reference
 
-- Docs and live demos: https://deepanshumishraa.github.io/dither-kit-rs/
+- Docs and live demos: https://dither.dipxsy.app/
 - Galleries: `cargo run -p dither-gpui --example gallery`, `cargo run -p dither-ratatui --example gallery`
-- Source: https://github.com/DeepanshuMishraa/dither-kit-rs
+- Source: https://github.com/DeepanshuMishraa/ditherworks

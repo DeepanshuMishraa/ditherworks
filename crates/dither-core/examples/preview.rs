@@ -1,4 +1,4 @@
-//! Renders a contact sheet of every dither-kit surface to a PPM image.
+//! Renders a contact sheet of every Ditherworks surface to a PPM image.
 //!
 //! These are the exact pixel grids the GPUI and Ratatui backends paint, so
 //! the sheet is a renderer-independent visual check.
