@@ -506,7 +506,7 @@
     requestAnimationFrame(glideTip);
   })();
 
-  // Shimmer toggles (the `shimmer` flag every frontend has).
+  // Shimmer toggles.
   const shimmerButtons = $$('[data-shimmer-toggle]');
   const setShimmer = on => {
     fx.shimmer = on;
@@ -672,9 +672,10 @@
   // groups: comment, string, keyword, number.
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const RULES = {
+    blood: /(\/\/.*$)|("(?:[^"\\]|\\.)*")|\b(let|fn|for|in|mut|pub|struct|move|match|if|else|return|true|false|fails|needs)\b|\b(\d+(?:\.\d*)?)/gm,
     rust: /(\/\/.*$)|("(?:[^"\\]|\\.)*")|\b(use|let|fn|impl|for|in|mut|pub|struct|self|move|match|if|else|return|true|false|vec)\b|\b(\d+(?:\.\d*)?)/gm,
     toml: /(#.*$)|("(?:[^"\\]|\\.)*")|(^\[[^\]\n]+\])|\b(\d+(?:\.\d*)?)\b/gm,
-    sh: /(#.*$)|("(?:[^"\\]|\\.)*")|(^(?:cargo|npx)\b)|(\0)/gm,
+    sh: /(#.*$)|("(?:[^"\\]|\\.)*")|(^(?:blood|cargo|npx)\b)|(\0)/gm,
   };
   function tint(src, lang) {
     const rx = RULES[lang];

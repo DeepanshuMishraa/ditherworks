@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ditherworks</title>
-  <meta name="description" content="Ordered-dither charts, buttons, gradients and backgrounds for GPUI, Rune and Ratatui. One engine, identical pixels everywhere.">
+  <meta name="description" content="Ordered-dither charts, buttons, gradients and backgrounds for Blood, GPUI Kit, Rune and Ratatui.">
   <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
   <meta property="og:title" content="Ditherworks">
-  <meta property="og:description" content="Dithered charts and controls for desktop and terminal apps.">
+  <meta property="og:description" content="Dithered charts and controls for Blood and Rust apps.">
   <meta property="og:image" content="https://dither.dipxsy.app/preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -38,9 +38,9 @@
   <main>
     <!-- Hero -->
     <section class="wrap hero">
-      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>GPUI Kit · Ratatui · Rune</p>
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Blood · GPUI Kit · Ratatui · Rune</p>
       <h1>Dithered interfaces<br>for any surface.</h1>
-      <p class="lede">Charts, buttons, gradients and backgrounds built from ordered dither. One engine draws the same pixels on the desktop and in the terminal.</p>
+      <p class="lede">Draw charts, buttons, gradients and animated backgrounds with ordered dithering. Use Blood or Rust on the desktop, in the terminal or with your own renderer.</p>
       <div class="actions">
         <button type="button" class="install" data-copy="cargo add dither-gpui" aria-label="Copy install command">
           <span class="install-prompt" aria-hidden="true">$</span><span class="install-text">cargo add dither-gpui</span><span class="install-hint" aria-hidden="true">Copy</span>
@@ -71,10 +71,10 @@
       </figure>
 
       <dl class="facts">
-        <div><dt>One look everywhere</dt><dd>Every component rasterizes into the same <code>PixelGrid</code>, in a window or a terminal.</dd></div>
+        <div><dt>One look everywhere</dt><dd>Blood and Rust share Bayer patterns, colour ramps and chart geometry.</dd></div>
         <div><dt>Deterministic</dt><dd>Ordered Bayer thresholds are stateless per pixel. Nothing flickers unless you ask it to.</dd></div>
         <div><dt>Native</dt><dd>GPU quads in GPUI, round kitty-graphics or braille dots in the terminal. Text stays text.</dd></div>
-        <div><dt>Small core</dt><dd><code>dither-core</code> has zero dependencies. Each frontend is a thin painter.</dd></div>
+        <div><dt>Small core</dt><dd>Rust’s <code>dither-core</code> has zero dependencies. Blood’s <code>dither</code> needs only <code>color</code>.</dd></div>
       </dl>
     </section>
 
@@ -173,8 +173,8 @@
       <div class="section-head">
         <div>
           <p class="kicker">Frontends</p>
-          <h2>One engine, native everywhere.</h2>
-          <p class="sub">Pick the crate that matches your toolkit. They share one rasterizer, so the pixels match exactly.</p>
+          <h2>Choose your toolkit.</h2>
+          <p class="sub">Use a native component or draw the pixels with your own renderer.</p>
         </div>
       </div>
 
@@ -183,6 +183,7 @@
           <button type="button" role="tab" id="t-gpui" aria-controls="p-gpui" aria-selected="true">GPUI Kit</button>
           <button type="button" role="tab" id="t-ratatui" aria-controls="p-ratatui" aria-selected="false" tabindex="-1">Ratatui</button>
           <button type="button" role="tab" id="t-rune" aria-controls="p-rune" aria-selected="false" tabindex="-1">Rune</button>
+          <button type="button" role="tab" id="t-blood" aria-controls="p-blood" aria-selected="false" tabindex="-1">Blood</button>
           <button type="button" role="tab" id="t-core" aria-controls="p-core" aria-selected="false" tabindex="-1">Core</button>
         </div>
 
@@ -227,6 +228,22 @@ let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
     Cartesian::new(CartesianKind::Area, &amp;series).render(w, h)
 });
 let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);</code></pre>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="p-blood" aria-labelledby="t-blood" hidden>
+          <p>Use <code>dither</code> from Blood 0.0.28. Draw into a reusable grid, then pass the RGBA bytes to Blood UI or paint the horizontal runs yourself.</p>
+          <pre class="cmd"><code class="language-sh">blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither</code></pre>
+          <pre><code class="language-blood">pub fn plot() -&gt; dither.Grid fails { std.Overflow } {
+    let grid = dither.Grid.new(200, 72)?
+    let series: Vec&lt;dither.Series&gt; = [
+        dither.Series { tone: .Blue, values: [186.0, 305.0, 237.0, 173.0] }
+        dither.Series { tone: .Pink, fill: .Hatched, values: [80.0, 200.0, 120.0, 190.0] }
+    ]
+    grid.chart(series, dither.Chart { kind: .Area, stacked: true })
+    grid.bloom(.Low)
+    move grid
+}</code></pre>
+          <p>Use <code>window.upload_image(grid.rgba(), grid.width(), grid.height())</code> to create an image. The <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/blood/gallery/main.blood">Blood UI gallery</a> shows how to draw and release it.</p>
         </div>
 
         <div class="tab-panel" role="tabpanel" id="p-core" aria-labelledby="t-core" hidden>
@@ -277,13 +294,15 @@ for run in grid.runs() {
         <div>
           <p class="kicker">Install</p>
           <h2>Get started.</h2>
-          <p class="sub">Add the crate for your toolkit, or let your coding agent do it in context.</p>
+          <p class="sub">Choose a package for your project or install the agent skill.</p>
         </div>
       </div>
 
       <ol class="steps">
         <li>
-          <h3>Add a crate</h3>
+          <h3>Add a package</h3>
+          <p>In a <a href="https://github.com/anomalyco/blood">Blood</a> 0.0.28 package, add <code>dither</code> from Git and commit <code>package.lock</code>. Run <code>blood run gallery.main</code> in a Ditherworks checkout to try the gallery.</p>
+          <pre class="cmd"><code class="language-sh">blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither</code></pre>
           <p>Rust 1.95 or newer. <code>dither-gpui</code> and <code>dither-ratatui</code> re-export the core.</p>
           <pre class="cmd"><code class="language-sh">cargo add dither-gpui gpui-kit@=0.7.3   # desktop
 cargo add dither-ratatui ratatui@0.30   # terminal
@@ -297,16 +316,16 @@ cargo add dither-core                   # anything else</code></pre>
             <summary>Full prompt for agents without skills</summary>
             <pre class="wrap-text"><code>Read the Ditherworks guide at https://dither.dipxsy.app/ and the skill reference at https://github.com/DeepanshuMishraa/ditherworks/blob/main/.agents/skills/ditherworks/SKILL.md before making changes.
 
-First inspect this repository: identify its Rust framework, workspace layout, MSRV, design conventions, and the screen or component that should use dithering. Choose the frontend that matches the code already here (GPUI Kit, Ratatui or Rune). If none fits, use dither-core and paint its PixelGrid with the existing renderer.
+First identify the language, UI toolkit, workspace layout, compiler versions and the screen that should use dithering. In Blood, use the native dither package and its reusable Grid. In Rust, choose GPUI Kit, Ratatui or Rune, or paint a dither-core PixelGrid with the existing renderer.
 
-Add the dependencies to the correct Cargo.toml, respecting the version pins and Rune Git patches in the guide. Integrate a component into the relevant feature with realistic data, stable IDs and the existing theme. Keep changes focused.
+Add dependencies to package.blood or Cargo.toml and follow the relevant version pins and setup instructions. Integrate a component into the relevant feature with realistic data, stable IDs and the existing theme. Keep changes focused.
 
 Then build, lint and test what the repo supports, fix anything the integration broke, and summarise the files changed, setup changes and checks performed.</code></pre>
           </details>
         </li>
         <li>
           <h3>Turn on the extras</h3>
-          <p>Both are off by default and work in every frontend. <strong>Shimmer</strong> makes lit dots breathe and sparkle and pauses under reduced motion. <strong>Round dots</strong> draw a disc per pixel, like an LED panel.</p>
+          <p><strong>Shimmer</strong> makes lit dots breathe and sparkle. In Blood, call <code>grid.shimmer(seconds)</code> once per fresh frame. GPUI, Rune and kitty graphics also support <strong>round dots</strong>.</p>
           <pre><code class="language-rust">DitherChart::area("visitors", series).shimmer(true)     // GPUI
 dither_gpui::set_dot_style(DotStyle::Round, cx);        // GPUI, app-wide
 Chart::area(&amp;series).shimmer(true).time(elapsed_secs)   // Ratatui
@@ -352,7 +371,7 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
         <details class="more">
           <summary>Accessibility</summary>
           <ul class="plain">
-            <li>Shimmer, entrances and backgrounds stop when the system asks for reduced motion.</li>
+            <li>GPUI respects reduced motion automatically. In Blood, Rune and Ratatui, pause animation in the host app.</li>
             <li><code>DitherButton</code> wraps the GPUI Kit <code>Button</code>: focus, Tab order, Enter and Space come from Kit.</li>
             <li>Charts are labelled figures, meters are progress indicators, legend entries are focusable buttons.</li>
             <li>Axes, tooltips and legends follow the active theme in light and dark.</li>
@@ -365,11 +384,11 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
   <footer class="foot">
     <div class="wrap foot-inner">
       <span class="mark small"><canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>Ditherworks</span>
-      <span class="muted">MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · Built on <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
+      <span class="muted">MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · <a href="https://github.com/anomalyco/blood">Blood</a>, <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
     </div>
   </footer>
 
-  <script src="dither.js?v=redo-1"></script>
-  <script src="stars.js?v=redo-1"></script>
+  <script src="dither.js?v=blood-1"></script>
+  <script src="stars.js?v=blood-1"></script>
 </body>
 </html>
