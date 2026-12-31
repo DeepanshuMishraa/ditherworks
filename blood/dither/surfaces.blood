@@ -1,0 +1,132 @@
+namespace dither
+
+@derive(Copy, Eq)
+pub enum Direction { Up, Down, Left, Right, Radial }
+
+@derive(Copy)
+pub struct Gradient {
+    from: Tone
+    to: Option<Tone> = .None
+    direction: Direction = .Up
+    matrix: Matrix = .Bayer8
+    density: f32 = 1.0
+}
+
+priv fn fraction(pos: u64, size: u64) -> f32 {
+    if size <= 1 { 0.5 } else { pos.to_f32() / (size - 1).to_f32() }
+}
+
+priv fn Gradient.strip(spec: Gradient, mut g: Grid, x: u64, y: u64, dx: u64, dy: u64, len: u64, p: f32) {
+    let density = std.f32.clamp(spec.density, 0.0, 1.0)
+    if spec.to is .Some(to) {
+        let a = spec.from.shade(0.35 + 0.35 * p)
+        let b = to.shade(0.35 + 0.35 * p)
+        for i in 0..len {
+            let col = x + i * dx
+            let row = y + i * dy
+            if density * (0.55 + 0.45 * p) > spec.matrix.threshold(col + 3, row + 5) {
+                g.set(col, row, if p > spec.matrix.threshold(col, row) { b } else { a })
+            }
+        }
+    } else {
+        let ink = spec.from.shade(0.3 + 0.4 * (1.0 - p))
+        for i in 0..len {
+            let col = x + i * dx
+            let row = y + i * dy
+            if (1.0 - p) * density > spec.matrix.threshold(col, row) { g.set(col, row, ink) }
+        }
+    }
+}
+
+pub fn Grid.gradient(mut g: Grid, spec: Gradient) {
+    g.clear()
+    if g.w == 0 || g.h == 0 { return }
+    match spec.direction {
+        .Up | .Down => {
+            for y in 0..g.h {
+                let t = fraction(y, g.h)
+                spec.strip(mut g, 0, y, 1, 0, g.w, if spec.direction == .Up { 1.0 - t } else { t })
+            }
+        }
+        .Left | .Right => {
+            for x in 0..g.w {
+                let t = fraction(x, g.w)
+                spec.strip(mut g, x, 0, 0, 1, g.h, if spec.direction == .Left { 1.0 - t } else { t })
+            }
+        }
+        .Radial => {
+            for y in 0..g.h {
+                for x in 0..g.w {
+                    let dx = fraction(x, g.w) - 0.5
+                    let dy = fraction(y, g.h) - 0.5
+                    let t = std.f32.min(1.0, std.f32.sqrt(dx * dx + dy * dy) / 0.70710678)
+                    spec.strip(mut g, x, y, 0, 0, 1, t)
+                }
+            }
+        }
+    }
+}
+
+pub fn Grid.meter(mut g: Grid, value: f32, tone: Tone, fill: Fill) {
+    g.clear()
+    if g.h == 0 { return }
+    let filled = std.f32.round(std.f32.clamp(value, 0.0, 1.0) * g.w.to_f32()).to_u64()
+    let track = Rgba { a: 153, ..Tone.Grey.shade(0.35) }
+    for x in 0..g.w {
+        if x < filled {
+            let intensity = 0.35 + 0.65 * (x + 1).to_f32() / filled.to_f32()
+            let ink = tone.shade(0.4 + 0.35 * intensity)
+            for y in 0..g.h {
+                if x + 1 == filled || fill.covers(x, y, intensity) { g.set(x, y, ink) }
+            }
+        } else {
+            for y in 0..g.h {
+                if (x + y) % 4 == 0 { g.set(x, y, track) }
+            }
+        }
+    }
+}
+
+@derive(Copy, Eq)
+pub enum ButtonStyle { Solid, Outline, Ghost }
+
+/// Draw a button surface. The host supplies its label and interaction state.
+pub fn Grid.button(mut g: Grid, tone: Tone, style: ButtonStyle, density: f32) {
+    g.clear()
+    if g.w == 0 { return }
+    let border = tone.shade(0.6)
+    for y in 0..g.h {
+        let fy = fraction(y, g.h)
+        let intensity = density * (1.05 - 0.45 * fy)
+        let ink = tone.shade(0.45 + 0.25 * (1.0 - fy))
+        for x in 0..g.w {
+            let edge = x == 0 || y == 0 || x + 1 == g.w || y + 1 == g.h
+            if edge && style != .Ghost {
+                if (x + y) % 2 == 0 || style == .Solid { g.set(x, y, border) }
+            } else if Fill.Gradient.covers(x, y, intensity) {
+                g.set(x, y, ink)
+            }
+        }
+    }
+}
+
+/// Mirrored 8x8 identicon. An explicit tone overrides the name-derived hue.
+pub fn avatar(name: str, tone: Option<Tone>) -> Grid {
+    let hash = std.hash.fnv1a(name)
+    let flip = (hash >> 32) & 1 == 0
+    let base = tone ?? Tone.Hue { degrees: ((hash >> 33) % 180).to_f32() * 2.0 }
+    let dark = base.shade(0.16)
+    let mid = base.shade(0.62)
+    let bright = base.shade(0.92)
+    let accents = hash >> 41
+    let g = Grid { w: 8, h: 8, pixels: Vec.filled(256, 0) }
+    for i in 0..32 {
+        let x = if flip { i % 4 } else { i % 8 }
+        let y = if flip { i / 4 } else { i / 8 }
+        let accent = ((accents >> (i % 23)) & (accents >> ((i + 7) % 23)) & 1) == 1
+        let ink = if (hash >> i) & 1 == 0 { dark } else if accent { bright } else { mid }
+        g.set(x, y, ink)
+        g.set(if flip { 7 - x } else { x }, if flip { y } else { 7 - y }, ink)
+    }
+    move g
+}

@@ -1,0 +1,14 @@
+namespace dither
+
+// FNV-1a of row-major dither-core RGBA bytes, with transparent cells set to zero.
+test "surface pixels match Rust and replace the previous frame" {
+    let g = Grid.new(24, 8)?
+    g.meter(0.65, .Green, .Gradient)
+    assert std.hash.fnv1a(g.rgba()) == 0x6b506795b59446dd
+    g.gradient(Gradient { from: .Blue, to: .Some(.Purple) })
+    assert std.hash.fnv1a(g.rgba()) == 0x0c888375c1e2c43a
+    g.button(.Pink, .Solid, 0.32)
+    assert std.hash.fnv1a(g.rgba()) == 0xcb9b3a6ed4ff7fc8
+    let icon = avatar("Ada Lovelace", .None)
+    assert std.hash.fnv1a(icon.rgba()) == 0x0cf7e4628d10318d
+}
