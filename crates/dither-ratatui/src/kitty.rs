@@ -9,12 +9,13 @@
 //! cells, Ratatui's diffing, clearing and overdrawing all just work: text
 //! drawn over a placeholder cell replaces that part of the image.
 //!
-//! The encoded image is cached per placement and rebuilt only when the grid
-//! changes, so static charts cost nothing per frame.
+//! A fingerprint per placement avoids encoding unchanged images. After
+//! [`flush`], the terminal holds the only copy of each sent image.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 use std::num::NonZeroU16;
 use std::rc::Rc;
@@ -179,31 +180,28 @@ impl Kitty {
                 })
             })
         };
-        let cells: Vec<(u16, u16)> = (oy..oy + visible.height)
+        let mut cells = (oy..oy + visible.height)
             .flat_map(|r| (ox..ox + visible.width).map(move |c| (c, r)))
-            .filter(|&(c, r)| lit(c, r))
-            .collect();
-        let Some(&last) = cells.last() else { return };
+            .filter(|&(c, r)| lit(c, r));
+        let Some(last) = cells.next_back() else { return };
 
         let id = image_id(full);
-        let (transmit, fresh) = self.transmission(grid, id, full.width, full.height);
+        let transmit = self.transmission(grid, id, full.width, full.height);
         // After the app has called `flush` once, uploads leave out of band
         // and no cell carries them, so nothing drawn on top can drop one.
-        let embed = !OUT_OF_BAND.with(Cell::get);
-        if !embed && fresh {
-            PENDING.with(|p| p.borrow_mut().push(transmit.clone()));
-        }
         let fg = Color::Rgb((id >> 16) as u8, (id >> 8) as u8, id as u8);
         let mut symbol = String::with_capacity(16);
-        for (c, r) in cells {
+        for (c, r) in cells.chain(std::iter::once(last)) {
             let Some(cell) = buf.cell_mut((full.x + c, full.y + r)) else {
                 continue;
             };
             symbol.clear();
             // Without `flush`, the image data rides along in the last placed
             // cell; Ratatui only re-sends it when it changes.
-            if embed && (c, r) == last {
-                symbol.push_str(&transmit);
+            if (c, r) == last
+                && let Some(data) = &transmit
+            {
+                symbol.push_str(data);
             }
             symbol.push(PLACEHOLDER);
             symbol.push(diacritic(r));
@@ -220,38 +218,70 @@ impl Kitty {
         }
     }
 
-    /// The escape sequence that uploads the image and creates its virtual
-    /// placement, cached until the picture changes.
-    /// Also says whether it was just built (the picture changed).
-    fn transmission(self, grid: &PixelGrid, id: u32, cols: u16, rows: u16) -> (Rc<String>, bool) {
+    /// Queue a changed upload, or return the data to embed in the last
+    /// placeholder for apps that do not call flush.
+    fn transmission(self, grid: &PixelGrid, id: u32, cols: u16, rows: u16) -> Option<Rc<String>> {
         let mut h = DefaultHasher::new();
         (cols, rows, self.cell, self.dots_across, self.dot_size.to_bits()).hash(&mut h);
         (grid.width(), grid.height()).hash(&mut h);
         for c in grid.cells() {
-            c.map(|c| (c.r, c.g, c.b, c.a)).hash(&mut h);
+            // Absent and fully transparent dots paint the same blank pixel.
+            h.write_u32(c.map_or(0, |p| u32::from_ne_bytes([p.r, p.g, p.b, p.a])));
         }
         let key = h.finish();
-        CACHE.with(|cache| {
-            let mut cache = cache.borrow_mut();
-            if let Some((k, s)) = cache.get(&id)
-                && *k == key
-            {
-                return (s.clone(), false);
+        let embed = !OUT_OF_BAND.with(Cell::get);
+        CACHE.with_borrow_mut(|cache| {
+            if let Some(i) = cache.iter().position(|e| e.id == id) {
+                let entry = cache.remove(i)?;
+                if entry.key == key {
+                    let data = entry.data.clone();
+                    cache.push_front(entry);
+                    return data;
+                }
             }
             let (w, hpx, img) = self.image(grid, cols, rows);
-            let s = Rc::new(encode(&img, w, hpx, id, cols, rows));
-            if cache.len() > 256 {
-                cache.clear();
-            }
-            cache.insert(id, (key, s.clone()));
-            (s, true)
+            let upload = encode(&img, w, hpx, id, cols, rows);
+            let data = if embed {
+                if upload.capacity() > MAX_EMBED_BYTES {
+                    return Some(Rc::new(upload));
+                }
+                Some(Rc::new(upload))
+            } else {
+                // A redraw before flush supersedes the earlier frame.
+                PENDING.with_borrow_mut(|pending| pending.insert(id, upload));
+                None
+            };
+            cache.push_front(Entry {
+                id,
+                key,
+                data: data.clone(),
+            });
+            let mut used = 0;
+            let keep = cache
+                .iter()
+                .take(256)
+                .take_while(|e| {
+                    used += e.data.as_ref().map_or(0, |s| s.capacity());
+                    used <= MAX_EMBED_BYTES
+                })
+                .count();
+            cache.truncate(keep);
+            data
         })
     }
 }
 
+const MAX_EMBED_BYTES: usize = 8 * 1024 * 1024;
+
+struct Entry {
+    id: u32,
+    key: u64,
+    data: Option<Rc<String>>,
+}
+
 thread_local! {
-    static CACHE: RefCell<HashMap<u32, (u64, Rc<String>)>> = RefCell::new(HashMap::new());
-    static PENDING: RefCell<Vec<Rc<String>>> = const { RefCell::new(Vec::new()) };
+    static CACHE: RefCell<VecDeque<Entry>> = const { RefCell::new(VecDeque::new()) };
+    static PENDING: RefCell<HashMap<u32, String>> = RefCell::new(HashMap::new());
     static OUT_OF_BAND: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -271,15 +301,23 @@ thread_local! {
 /// until it changes or the cell is uncovered. The first call switches every
 /// later frame to out-of-band uploads, which nothing on screen can cover.
 pub fn flush(out: &mut impl std::io::Write) -> std::io::Result<()> {
-    OUT_OF_BAND.with(|o| o.set(true));
-    let pending = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    if !OUT_OF_BAND.with(|o| o.replace(true)) {
+        // Old embedded uploads may have been obscured by an overlay.
+        CACHE.with_borrow_mut(VecDeque::clear);
+    }
+    let pending = PENDING.with_borrow_mut(std::mem::take);
     if pending.is_empty() {
         return Ok(());
     }
-    for upload in pending {
-        out.write_all(upload.as_bytes())?;
+    let result = pending
+        .into_values()
+        .try_for_each(|upload| out.write_all(upload.as_bytes()))
+        .and_then(|()| out.flush());
+    if result.is_err() {
+        // Force a retry on redraw, even if the picture didn't change.
+        CACHE.with_borrow_mut(VecDeque::clear);
     }
-    out.flush()
+    result
 }
 
 /// A stable 24-bit image id for a placement area (never 0).
@@ -293,28 +331,29 @@ fn image_id(area: Rect) -> u32 {
 /// Zlib-compressed RGBA, base64'd and split into 4096-byte APC chunks.
 fn encode(rgba: &[u8], w: u32, h: u32, id: u32, cols: u16, rows: u16) -> String {
     let z = miniz_oxide::deflate::compress_to_vec_zlib(rgba, 1);
-    let b64 = base64(&z);
-    let chunks: Vec<&[u8]> = b64.as_bytes().chunks(4096).collect();
-    let mut out = String::with_capacity(b64.len() + chunks.len() * 16 + 96);
-    for (i, chunk) in chunks.iter().enumerate() {
-        let more = u8::from(i + 1 < chunks.len());
+    // 3072 input bytes encode to one 4096-byte chunk without padding.
+    let chunks = z.chunks(3072);
+    let mut out = String::with_capacity(z.len().div_ceil(3) * 4 + chunks.len() * 16 + 96);
+    let count = chunks.len();
+    for (i, chunk) in chunks.enumerate() {
+        let more = u8::from(i + 1 < count);
         if i == 0 {
-            out.push_str(&format!(
+            write!(
+                out,
                 "\x1b_Ga=T,U=1,q=2,i={id},f=32,o=z,s={w},v={h},c={cols},r={rows},m={more};"
-            ));
+            )
+            .unwrap();
         } else {
-            out.push_str(&format!("\x1b_Gq=2,m={more};"));
+            write!(out, "\x1b_Gq=2,m={more};").unwrap();
         }
-        // Base64 output is ASCII.
-        out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
+        base64_into(&mut out, chunk);
         out.push_str("\x1b\\");
     }
     out
 }
 
-fn base64(data: &[u8]) -> String {
+fn base64_into(out: &mut String, data: &[u8]) {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
         let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
         out.push(T[(n >> 18) as usize & 63] as char);
@@ -330,7 +369,6 @@ fn base64(data: &[u8]) -> String {
             '='
         });
     }
-    out
 }
 
 fn diacritic(i: u16) -> char {
@@ -374,10 +412,42 @@ mod tests {
 
     #[test]
     fn base64_matches_rfc4648() {
+        let base64 = |s: &[u8]| {
+            let mut out = String::new();
+            base64_into(&mut out, s);
+            out
+        };
         assert_eq!(base64(b""), "");
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn chunked_upload_encodes_one_continuous_base64_stream() {
+        let data: Vec<u8> = (0..4096)
+            .flat_map(|x| dither_core::dither::hash2(x, 0).to_le_bytes())
+            .collect();
+        let actual = encode(&data, 64, 64, 1, 4, 4);
+        let chunks: Vec<_> = actual.split_terminator("\x1b\\").collect();
+        assert!(chunks.len() > 1);
+        let mut payload = String::new();
+        for (i, chunk) in chunks.iter().enumerate() {
+            let (header, bytes) = chunk.split_once(';').unwrap();
+            if i + 1 == chunks.len() {
+                assert!(header.ends_with("m=0"));
+            } else {
+                assert!(header.ends_with("m=1"));
+                assert_eq!(bytes.len(), 4096);
+            }
+            payload.push_str(bytes);
+        }
+        let mut expected = String::new();
+        base64_into(
+            &mut expected,
+            &miniz_oxide::deflate::compress_to_vec_zlib(&data, 1),
+        );
+        assert_eq!(payload, expected);
     }
 
     #[test]
@@ -439,6 +509,25 @@ mod tests {
         flush(&mut again).unwrap();
         assert!(again.is_empty());
         OUT_OF_BAND.with(|o| o.set(false));
+    }
+
+    #[test]
+    fn queued_uploads_coalesce_and_cached_frames_release_their_bytes() {
+        flush(&mut Vec::new()).unwrap();
+        let k = Kitty::new(10, 20);
+        let mut g = PixelGrid::new(2, 4);
+        for a in 1..=64 {
+            g.set(0, 0, Rgba::WHITE.with_alpha(a));
+            assert!(k.transmission(&g, 123, 1, 1).is_none());
+        }
+        PENDING.with_borrow(|p| assert_eq!(p.len(), 1));
+        let mut out = Vec::new();
+        flush(&mut out).unwrap();
+        let (w, h, img) = k.image(&g, 1, 1);
+        assert_eq!(out, encode(&img, w, h, 123, 1, 1).as_bytes());
+        CACHE.with_borrow(|c| assert!(c.iter().all(|e| e.data.is_none())));
+        OUT_OF_BAND.with(|o| o.set(false));
+        CACHE.with_borrow_mut(VecDeque::clear);
     }
 
     #[test]
