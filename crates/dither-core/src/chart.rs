@@ -294,65 +294,50 @@ impl<'a> Cartesian<'a> {
         let n = self.len();
         let reveal = self.progress.clamp(0.0, 1.0) * w as f32;
         let grow = 0.6 + 0.4 * self.progress.clamp(0.0, 1.0) as f64;
-        // Pass 1: geometry. Pass 2: dithered bodies. Pass 3: strokes on top,
-        // so overlapping (unstacked) areas never hide each other's outline.
-        let mut base = vec![0.0f64; w];
-        let mut cols: Vec<Vec<Option<(f32, f32)>>> = vec![vec![None; w]; self.series.len()];
-        for x in 0..w {
-            if x as f32 > reveal {
-                break;
-            }
-            let f = if n > 1 {
-                x as f32 / (w - 1) as f32 * (n - 1) as f32
-            } else {
-                0.0
-            };
-            for (si, s) in self.series.iter().enumerate().filter(|(_, s)| !s.hidden) {
-                let v = interpolate(&s.values, f) * grow;
-                let b = if self.stacked { base[x] } else { 0.0 };
-                cols[si][x] = Some((scale.y(b + v, h), scale.y(b, h)));
-                if self.stacked {
-                    base[x] += v;
-                }
-            }
-        }
-        let body_strength = if self.kind == CartesianKind::Area {
-            1.0
+        // Paint bodies immediately. Only the rounded stroke rows have to
+        // survive until all fills are drawn, so outlines stay on top.
+        let columns = ((reveal as usize).saturating_add(1)).min(w);
+        let visible = || self.series.iter().enumerate().filter(|(_, s)| !s.hidden);
+        let mut base = if self.stacked {
+            vec![0.0; columns]
         } else {
-            0.28
+            Vec::new()
         };
-        for (si, s) in self.series.iter().enumerate() {
-            let alpha = self.alpha_for(si);
-            for (x, col) in cols[si].iter().enumerate() {
-                let Some((top, bottom)) = *col else { continue };
-                let xi = x as i32;
-                // Bright under the curve, fading toward the baseline.
-                let span = (h - 1) as f32 - top;
-                for y in (top.ceil() as i32 + 1)..=(bottom as i32) {
-                    let t = 1.0 - (y as f32 - top) / span.max(1.0);
-                    if s.fill.covers(xi, y, (0.1 + 0.9 * t) * body_strength) {
-                        g.set(xi, y, s.tone.shade(0.32 + 0.4 * t).fade(alpha));
-                    }
+        let mut tops = Vec::with_capacity(columns * visible().count());
+        for (si, s) in visible() {
+            let curve = Curve {
+                tone: s.tone,
+                fill: s.fill,
+                alpha: self.alpha_for(si),
+                strength: if self.kind == CartesianKind::Area {
+                    1.0
+                } else {
+                    0.28
+                },
+            };
+            for x in 0..columns {
+                let v = sample(&s.values, x, w, n) * grow;
+                let b = base.get(x).copied().unwrap_or(0.0);
+                if let Some(total) = base.get_mut(x) {
+                    *total += v;
                 }
+                let top = scale.y(b + v, h);
+                curve.body(g, x as i32, top, scale.y(b, h) as i32);
+                tops.push(top.round() as i32);
             }
         }
-        for (si, s) in self.series.iter().enumerate() {
+        for ((si, s), rows) in visible().zip(tops.chunks_exact(columns)) {
             let stroke = s.tone.shade(0.78).fade(self.alpha_for(si));
-            let mut prev: Option<i32> = None;
-            for (x, col) in cols[si].iter().enumerate() {
-                let Some((top, _)) = *col else { continue };
-                // Join vertically to the previous column so steep slopes stay continuous.
-                let ty = top.round() as i32;
-                let from = prev.unwrap_or(ty);
-                for y in from.min(ty)..=from.max(ty) {
-                    g.set(x as i32, y, stroke);
-                }
-                prev = Some(ty);
+            let mut prev = rows[0];
+            for (x, &ty) in rows.iter().enumerate() {
+                stroke_column(g, x as i32, prev, ty, stroke);
+                prev = ty;
             }
         }
         // Data point markers on line charts.
         if self.kind == CartesianKind::Line && w / n.max(1) >= 6 {
             for (si, s) in self.series.iter().enumerate().filter(|(_, s)| !s.hidden) {
+                let c = s.tone.shade(0.78).fade(self.alpha_for(si));
                 for (i, v) in s.values.iter().enumerate() {
                     let x = self.column_x(i, w);
                     if x > reveal {
@@ -364,7 +349,6 @@ impl<'a> Cartesian<'a> {
                         0.0
                     };
                     let y = scale.y((b + v) * grow, h).round() as i32;
-                    let c = s.tone.shade(0.78).fade(self.alpha_for(si));
                     dot(g, x.round() as i32, y, c, c);
                 }
             }
@@ -435,11 +419,16 @@ impl<'a> Cartesian<'a> {
                 let ty = top.round() as i32;
                 for y in ty..=bottom {
                     let t = 1.0 - (y as f32 - top) / ((h - 1) as f32 - top).max(1.0);
+                    let level = if y == ty { 0.82 } else { 0.32 + 0.38 * t };
+                    let mut color = None;
                     for x in bx0..=bx1.max(bx0) {
                         let lit = y == ty || s.fill.covers(x, y, 0.3 + 0.7 * t);
                         if lit {
-                            let level = if y == ty { 0.82 } else { 0.32 + 0.38 * t };
-                            g.set(x, y, s.tone.shade(level).fade(alpha));
+                            g.set(
+                                x,
+                                y,
+                                *color.get_or_insert_with(|| s.tone.shade(level).fade(alpha)),
+                            );
                         }
                     }
                 }
@@ -451,22 +440,81 @@ impl<'a> Cartesian<'a> {
     }
 }
 
+fn sample(values: &[f64], x: usize, w: usize, n: usize) -> f64 {
+    let f = x as f32 / (w - 1) as f32 * n.saturating_sub(1) as f32;
+    interpolate(values, f)
+}
+
+struct Curve {
+    tone: Tone,
+    fill: Fill,
+    alpha: f32,
+    strength: f32,
+}
+
+impl Curve {
+    fn body(&self, g: &mut PixelGrid, x: i32, top: f32, bottom: i32) {
+        let span = ((g.height() - 1) as f32 - top).max(1.0);
+        for y in (top.ceil() as i32 + 1)..=bottom {
+            let t = 1.0 - (y as f32 - top) / span;
+            if self.fill.covers(x, y, (0.1 + 0.9 * t) * self.strength) {
+                g.set(x, y, self.tone.shade(0.32 + 0.4 * t).fade(self.alpha));
+            }
+        }
+    }
+}
+
+fn stroke_column(g: &mut PixelGrid, x: i32, prev: i32, top: i32, stroke: Rgba) {
+    for y in prev.min(top)..=prev.max(top) {
+        g.set(x, y, stroke);
+    }
+}
+
 /// A sparkline: an area chart with no axes or grid.
 pub fn sparkline(values: &[f64], tone: Tone, w: usize, h: usize, hovered: bool, progress: f32) -> PixelGrid {
-    let series = [Series::new("", tone, values.to_vec())];
-    let mut c = Cartesian::new(CartesianKind::Area, &series);
-    c.grid_lines = false;
-    c.progress = progress;
-    c.bloom = if hovered { Bloom::Low } else { Bloom::Off };
-    let lo = values.iter().copied().fold(f64::INFINITY, f64::min);
-    let hi = values.iter().copied().fold(0.0, f64::max);
-    // Give sparklines headroom so the stroke never touches the top edge.
-    c.y_max = Some((hi * 1.1).max(lo + 1e-9));
-    let mut g = c.render(w, h);
-    // Drop the baseline guide: sparklines are chrome-free.
-    for x in 0..w as i32 {
-        if g.at(x, h as i32 - 1) == Some(guide()) {
-            g.plot(x, h as i32 - 1, None);
+    let mut g = PixelGrid::new(w, h);
+    if w < 2 || h < 2 {
+        return g;
+    }
+    let (lo, hi) = values
+        .iter()
+        .fold((f64::INFINITY, 0.0_f64), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+    let scale = Scale::nice((hi * 1.1).max(lo + 1e-9), 4);
+    let curve = Curve {
+        tone,
+        fill: Fill::Gradient,
+        alpha: 1.0,
+        strength: 1.0,
+    };
+    let p = progress.clamp(0.0, 1.0);
+    let grow = 0.6 + 0.4 * p as f64;
+    let stroke = tone.shade(0.78);
+    let mut prev = None;
+    // A single series can draw each column, including its stroke, in one pass.
+    for x in 0..w {
+        if x as f32 > p * w as f32 {
+            break;
+        }
+        let top = scale.y(sample(values, x, w, values.len()) * grow, h);
+        curve.body(&mut g, x as i32, top, (h - 1) as i32);
+        let ty = top.round() as i32;
+        stroke_column(&mut g, x as i32, prev.unwrap_or(ty), ty, stroke);
+        prev = Some(ty);
+    }
+    if hovered {
+        // The original baseline occupies every other cell during bloom.
+        let baseline = guide();
+        let bottom = (h - 1) as i32;
+        for x in (0..w as i32).step_by(2) {
+            if g.at(x, bottom).is_none() {
+                g.set(x, bottom, baseline);
+            }
+        }
+        g.bloom(Bloom::Low);
+        for x in (0..w as i32).step_by(2) {
+            if g.at(x, bottom) == Some(baseline) {
+                g.plot(x, bottom, None);
+            }
         }
     }
     g
@@ -817,6 +865,36 @@ mod tests {
         assert_eq!(geo.index_at(20.0, 4.0), Some(0));
         let radar = [Series::new("r", Tone::Purple, vec![5.0, 3.0, 4.0, 2.0, 5.0])];
         assert!(Radar::new(&radar).render(40, 40).lit_count() > 100);
+    }
+
+    #[test]
+    fn borrowed_sparkline_matches_single_series_chart() {
+        for values in [vec![], vec![3.0], vec![3.0, 8.0, 5.0, 0.0, 9.0]] {
+            let series = [Series::new("", Tone::Blue, values.clone())];
+            let mut c = Cartesian::new(CartesianKind::Area, &series);
+            c.grid_lines = false;
+            c.y_max = Some(if values.is_empty() {
+                f64::INFINITY
+            } else {
+                values.iter().copied().fold(0.0, f64::max) * 1.1
+            });
+            for progress in [0.0, 0.55, 1.0] {
+                for hovered in [false, true] {
+                    c.progress = progress;
+                    c.bloom = if hovered { Bloom::Low } else { Bloom::Off };
+                    let mut expected = c.render(40, 13);
+                    for x in 0..40 {
+                        if expected.at(x, 12) == Some(guide()) {
+                            expected.plot(x, 12, None);
+                        }
+                    }
+                    assert_eq!(
+                        sparkline(&values, Tone::Blue, 40, 13, hovered, progress),
+                        expected
+                    );
+                }
+            }
+        }
     }
 
     #[test]
