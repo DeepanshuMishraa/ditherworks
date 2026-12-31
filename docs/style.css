@@ -319,6 +319,38 @@ pre.cmd code .ln::before { content: "$ "; color: var(--faint); user-select: none
 @media (hover: none) { .copy { opacity: 1; } }
 .copy:hover { color: var(--fg); }
 
+/* Release measurements */
+.results { padding: 8px 24px 0; }
+.results caption { text-align: left; padding-top: 12px; font-size: 15px; font-weight: 500; }
+.results th, .results td { vertical-align: middle; text-align: right; padding: 15px 0 15px 14px; }
+.results th { font-weight: 500; }
+.results th:first-child { padding-left: 0; text-align: left; }
+.results thead { color: var(--muted); font-size: 13px; }
+.results tbody th { border-top: 1px solid var(--line); }
+.results small { color: var(--muted); margin-left: 6px; font-weight: 400; }
+.results td { font: 13px var(--mono); white-space: nowrap; width: 15%; }
+.results td:last-child { color: var(--fg); }
+.results .track {
+  display: block; float: right; width: 43%; height: 16px; margin-top: 3px;
+  background: var(--line); border-radius: 2px; overflow: hidden;
+  mask: radial-gradient(circle at 2px 2px, black 1.38px, transparent 1.52px) 0 0 / 4px 4px;
+}
+.results .track::before { content: ""; display: block; background: #368bff; width: var(--cost); height: 100%; }
+.results p { border-top: 1px solid var(--line); padding-block: 16px; color: var(--muted); font-size: 13px; }
+.bench-notes { margin: 20px 0 12px; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 930px) {
+  .results small { margin-left: 0; display: block; }
+  .results .track { margin-top: 12px; }
+}
+@media (max-width: 680px) {
+  .results { padding-inline: 14px; }
+  .results th, .results td { padding: 12px 0 12px 8px; }
+  .results td, .results thead { font-size: clamp(10px, 2.8vw, 12px); }
+  .results tbody th { font-size: 13px; line-height: 1.4; }
+  .results .track { width: 100%; float: none; margin: 6px 0 0; height: 12px; }
+}
+
 /* Terminal */
 .term .term-stage { background: var(--stage-dark); border-bottom: 1px solid var(--line); }
 .term img { width: 100%; height: auto; }

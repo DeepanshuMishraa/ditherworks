@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=toolkits-1">
+  <link rel="stylesheet" href="style.css?v=bench-1">
 </head>
 <body>
   <header class="top">
@@ -31,6 +31,7 @@
       <nav class="nav" aria-label="Primary">
         <a class="nav-link" href="#components">Components</a>
         <a class="nav-link" href="#frontends">Frontends</a>
+        <a class="nav-link" href="#performance">Performance</a>
         <a class="nav-link" href="#install">Install</a>
         <a class="gh" href="https://github.com/DeepanshuMishraa/ditherworks" aria-label="Ditherworks on GitHub">
           <span class="gh-stars" data-gh-stars="DeepanshuMishraa/ditherworks"><svg class="gh-stars-logo" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span class="gh-stars-count" aria-hidden="true"><span class="gh-stars-number"></span><span class="gh-stars-particles"><svg class="gh-stars-star" width="13" height="13" viewBox="0 0 24 24"><path class="o" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/><path class="f" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg></span></span></span>
@@ -74,7 +75,7 @@
 
       <dl class="facts">
         <div><dt>One look everywhere</dt><dd>Blood and Rust share Bayer patterns, colour ramps and chart geometry.</dd></div>
-        <div><dt>Deterministic</dt><dd>Ordered Bayer thresholds are stateless per pixel. Nothing flickers unless you ask it to.</dd></div>
+        <div><dt>Reusable grids</dt><dd>Redraw a 400×180 Aurora background with <a href="#performance">zero heap allocations per frame</a> in the Rust benchmark.</dd></div>
         <div><dt>Native</dt><dd>GPU quads in GPUI, round kitty-graphics or braille dots in the terminal. Text stays text.</dd></div>
         <div><dt>Small core</dt><dd>Rust’s <code>dither-core</code> has zero dependencies. Blood’s <code>dither</code> needs only <code>color</code>.</dd></div>
       </dl>
@@ -304,6 +305,52 @@ let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);
       </div>
     </section>
 
+    <section class="wrap section" id="performance" aria-labelledby="performance-title">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Performance</p>
+          <h2 id="performance-title">What a frame costs.</h2>
+          <p class="sub">Compare the Rust renderer before and after the optimizations. Each blue bar shows the share of the original cost that remains.</p>
+        </div>
+        <div class="seg" id="measure" role="group" aria-label="Benchmark metric">
+          <button type="button" aria-controls="timings" aria-pressed="true">Render time</button>
+          <button type="button" aria-controls="allocations" aria-pressed="false">Heap bytes</button>
+        </div>
+      </div>
+      <div class="card results" aria-live="polite">
+        <div id="timings">
+          <table>
+            <caption>Median render time per frame in microseconds</caption>
+            <thead><tr><th scope="col">Workload</th><th scope="col">Before (µs)</th><th scope="col">After (µs)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Two-tone gradient <small>400×180</small></th><td>3,594</td><td>419</td></tr>
+              <tr><th scope="row">Bar chart <small>400×180</small></th><td>1,128</td><td>113</td></tr>
+              <tr><th scope="row">Radar chart <small>180×180</small></th><td>720</td><td>209</td></tr>
+              <tr><th scope="row">Area with Aura bloom <small>400×180</small></th><td>6,420</td><td>3,721</td></tr>
+              <tr><th scope="row">Sparkline <small>100,000 samples</small></th><td>228</td><td>129</td></tr>
+            </tbody>
+          </table>
+          <p>Release builds on a shared Linux x86-64 VM with Rust 1.99.1. Medians include grid allocation and exclude input construction and display work.</p>
+        </div>
+        <div id="allocations" hidden>
+          <table>
+            <caption>Heap bytes allocated per frame</caption>
+            <thead><tr><th scope="col">Workload</th><th scope="col">Before (B)</th><th scope="col">After (B)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Sparkline <small>100,000 samples</small></th><td>854,464</td><td>25,640</td></tr>
+              <tr><th scope="row">Area with Aura bloom <small>400×180</small></th><td>732,888</td><td>360,136</td></tr>
+              <tr><th scope="row">Same chart <small>Reused grid</small></th><td>732,888</td><td>136</td></tr>
+              <tr><th scope="row">Aurora <small>Reused 400×180 grid</small></th><td>360,000</td><td>0</td></tr>
+              <tr><th scope="row">Kitty image upload <small>1600×1000</small></th><td>10,210,481</td><td>1,483,895</td></tr>
+            </tbody>
+          </table>
+          <p>Values count cumulative heap requests per frame. The reuse cases call <code>render_into</code> on an existing grid. The separate kitty test measures encoding a changed image before and after strip compression.</p>
+        </div>
+      </div>
+      <p class="bench-notes">In Blood, reuse a <code>Grid</code> for backgrounds, gradients, meters and sparklines. <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/blood/dither/edge_tests.blood">Allocation tests</a> cover those redraws. See the <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/PERFORMANCE.md">full results and methodology</a>.</p>
+      <pre class="cmd"><code class="language-sh">cargo bench -p dither-core --bench render</code></pre>
+    </section>
+
     <!-- Terminal -->
     <section class="wrap section" id="terminal">
       <div class="section-head">
@@ -435,11 +482,11 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
   <footer class="foot">
     <div class="wrap foot-inner">
       <span class="mark small"><img class="logo" src="favicon.svg" width="18" height="18" alt="">Ditherworks</span>
-      <span class="muted">MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · <a href="https://github.com/anomalyco/blood">Blood</a>, <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
+      <span class="muted"><a href="#performance">Benchmarks</a> · MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · <a href="https://github.com/anomalyco/blood">Blood</a>, <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
     </div>
   </footer>
 
-  <script src="dither.js?v=toolkits-1"></script>
+  <script src="dither.js?v=bench-1"></script>
   <script src="stars.js?v=blood-1"></script>
 </body>
 </html>

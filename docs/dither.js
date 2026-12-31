@@ -521,7 +521,25 @@
   roundButtons.forEach(b => b.addEventListener('click', () => setRound(!fx.round)));
   if (/[?&#]round\b/.test(location.search + location.hash)) setRound(true);
 
-  // Terminal before/after
+  // Derive the bars from the visible figures so they share a source of truth.
+  $$('.results tbody tr').forEach(row => {
+    const [label, before, after] = row.cells;
+    const value = cell => Number(cell.textContent.replaceAll(',', ''));
+    const track = document.createElement('span');
+    track.className = 'track';
+    track.setAttribute('aria-hidden', 'true');
+    track.style.setProperty('--cost', (100 * value(after) / value(before)) + '%');
+    label.prepend(track);
+  });
+  const metrics = $$('#measure button');
+  metrics.forEach(button => button.addEventListener('click', () => {
+    metrics.forEach(metric => {
+      metric.setAttribute('aria-pressed', String(metric === button));
+      document.getElementById(metric.getAttribute('aria-controls')).hidden = metric !== button;
+    });
+  }));
+
+  // Terminal renderers
   const termImg = $('#term-img'), termCap = $('#term-cap');
   if (termImg) $('#term-seg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
