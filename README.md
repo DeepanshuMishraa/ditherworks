@@ -2,65 +2,31 @@
 
 # Ditherworks
 
-**Ordered-dither charts, buttons, gradients and backgrounds for desktop and terminal interfaces.**
-Use [Blood](https://github.com/anomalyco/blood) directly, or pick a Rust frontend for
-[GPUI Kit](https://gpui-kit.com), [Rune](https://github.com/anomalyco/rune) or
-[Ratatui](https://ratatui.rs). Both languages expose pixels and horizontal runs for custom renderers.
+**Dithered charts, controls and animated backgrounds for Blood and Rust.**
+Use a native desktop toolkit, draw in a terminal, or paint horizontal runs of pixels
+with your own renderer.
 
-[Documentation](https://dither.dipxsy.app/) ·
-[Blood gallery](blood/gallery/main.blood) ·
-[GPUI gallery](crates/dither-gpui/examples/gallery.rs) ·
-[Terminal gallery](crates/dither-ratatui/examples/gallery.rs) ·
-[Rune gallery](crates/dither-rune/examples/gallery.rs)
+[Live demos](https://dither.dipxsy.app/) · [Components](#components) ·
+[Benchmarks](https://dither.dipxsy.app/#performance) · [Agent skill](#agent-skill) ·
+[Development](#development)
 
-![Every Ditherworks surface, rendered from the core engine](assets/preview.png)
+## Get started
 
-<sub>The exact pixel grids the Rust frontends paint. Regenerate with
-`cargo run -p dither-core --example preview -- preview.ppm`.</sub>
+| Target | Package | Setup | Example |
+| --- | --- | --- | --- |
+| [Blood](https://github.com/anomalyco/blood) 0.0.28 | [`dither`](blood/dither) | [Native Blood](#quick-start-with-blood) | [Blood UI gallery](blood/gallery/main.blood) |
+| Custom Rust renderer | [`dither-core`](crates/dither-core) | [Rust core](#rust-installation) | [Render to an image](crates/dither-core/examples/preview.rs) |
+| [GPUI Kit](https://gpui-kit.com) | [`dither-gpui`](crates/dither-gpui) | [GPUI Kit](#quick-start-with-gpui-kit) | [Desktop gallery](crates/dither-gpui/examples/gallery.rs) |
+| [Ratatui](https://ratatui.rs) | [`dither-ratatui`](crates/dither-ratatui) | [Ratatui](#quick-start-with-ratatui) | [Terminal gallery](crates/dither-ratatui/examples/gallery.rs) |
+| [Rune](https://github.com/anomalyco/rune) | [`dither-rune`](crates/dither-rune) | [Rune](#quick-start-with-rune) | [Rune gallery](crates/dither-rune/examples/gallery.rs) |
 
----
+Blood and Rust use the same Bayer patterns, OKLCH colour ramps and chart geometry.
+[Pixel tests](blood/dither/surfaces_tests.blood) compare Blood output against Rust fixtures.
+With fixed inputs and time, the same frame can be reproduced for snapshots.
 
-## Why
+[![Ditherworks charts, gradients, avatars, buttons and progress bars](assets/preview.png)](https://dither.dipxsy.app/#components)
 
-Dithering turns smooth values into patterns of lit and unlit pixels. It is an old print and
-display technique, and it gives interfaces a crisp, tactile texture that flat fills and
-gradients do not have. Ditherworks brings the look of the React
-[dither-kit](https://github.com/Boring-Software-Inc/dither-kit) to desktop and terminal apps.
-
-- **One look across surfaces.** Blood and Rust use the same Bayer patterns, OKLCH ramps
-  and chart geometry. The Blood tests compare rendered RGBA frames with Rust fixtures.
-- **Deterministic output.** A fixed time and the same inputs produce a stable frame for
-  snapshots. Opt into shimmer to make the dots breathe and sparkle.
-- **Native text.** Draw the pixels as a Blood UI image, GPUI quads, Rune shapes or terminal
-  cells. The host draws labels, tooltips and controls.
-
-## Packages
-
-| Package | Purpose | Depends on |
-| --- | --- | --- |
-| [`dither`](blood/dither) | Native Blood library with reusable RGBA grids and run callbacks | Blood’s `color` package |
-| [`dither-core`](crates/dither-core) | Rust rasterizers, matrices, tones, fills and effects | nothing |
-| [`dither-gpui`](crates/dither-gpui) | GPUI Kit components | `gpui-kit =0.7.3`, `gpui-motion-kit 0.5` |
-| [`dither-ratatui`](crates/dither-ratatui) | Ratatui widgets | `ratatui 0.30` |
-| [`dither-rune`](crates/dither-rune) | Rune elements | `rune` (git) |
-
-## Components
-
-| Component | Blood | GPUI | Ratatui | Rune | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Area / line / bar chart | `Grid.chart` | `DitherChart` | `Chart` | `chart` + `Cartesian` | Stacking, crosshair, tooltip, clickable legend, entrance animation |
-| Pie / donut | `Grid.pie` | `DitherPie` | `PieChart` | `chart` + `Pie` | Hover lift, centre total, gaps between slices |
-| Radar | `Grid.radar` | `DitherRadar` | `RadarChart` | `chart` + `Radar` | Rings, spokes, axis labels, series selection |
-| Sparkline | `Grid.sparkline` | `DitherSparkline` | `Sparkline` | `sparkline` | Chrome-free, glows on hover |
-| Button | `Grid.button` | `DitherButton` | `Button` + `ButtonState` | — | Texture thickens on hover and press; sparkles |
-| Avatar | `avatar` | `DitherAvatar` | `Avatar` | `avatar` | 8×8 mirrored identicon from a name; about 1.5 trillion variations |
-| Gradient | `Grid.gradient` | `DitherGradient` | `Gradient` | `gradient` | One-tone fade or two-tone blend; up, down, left, right or radial |
-| Background | `Grid.background` | `DitherBackground` | `Background` | `background` + `frame` | Animated plasma, waves, ripple, noise, aurora |
-| Meter | `Grid.meter` | `DitherMeter` | `Meter` | `meter` | Progress bar; springs to new values on GPUI |
-| Legend | — | `legend()` | `Legend` | — | Built into charts; also usable on its own |
-
-Blood and Rune draw the plot or texture. Your application supplies text, interaction,
-legends and animation scheduling. The notes describe features across the available frontends.
+<sub>Generated by the Rust core. Run <code>cargo run -p dither-core --example preview -- preview.ppm</code> to reproduce the sheet.</sub>
 
 ## Quick start with Blood
 
@@ -98,67 +64,86 @@ pub fn plot() -> dither.Grid fails { std.Overflow } {
   drawing method to replace the pixels, then optionally call `grid.shimmer(seconds)`.
   Respect the host’s reduced-motion preference when scheduling frames.
 
-From this repository, run `blood pkg fetch` and `blood run gallery.main` for the
-[interactive Blood UI gallery](blood/gallery/main.blood). Only the gallery depends on `ui`.
-Use `blood map --sig 'dither.*'` to see the full API.
+### Try the Blood UI gallery
+
+From a Ditherworks checkout, run the following commands. Only the gallery needs
+`ui`. The library itself depends on Blood’s `color` package.
+
+```sh
+blood pkg fetch
+blood run gallery.main
+```
+
+Choose **Next chart** to cycle between area, line and bar plots. The
+[online gallery](https://dither.dipxsy.app/#blood) pairs each native screenshot
+with its Blood code. Use `blood map --sig 'dither.*'` for the full API.
+
+<a href="https://dither.dipxsy.app/#blood"><img src="docs/screenshots/blood-area.png" alt="Blood UI gallery with an aurora, a two-series visitor chart and a progress bar at 72%" width="540"></a>
 
 ## Rust installation
 
-To use the latest rendering improvements from `main`, add your chosen crate from Git.
-For example, `cargo add dither-core --git https://github.com/DeepanshuMishraa/ditherworks`.
-Existing crate names and imports are unchanged.
+The current rendering improvements are on `main`. Use the Git commands below and
+commit your application’s `Cargo.lock` to pin the revision. Existing crate names
+and imports are unchanged. The core, GPUI Kit and Ratatui require Rust **1.95+**.
+[Rune](#quick-start-with-rune) requires **1.99.1+**.
 
-For published releases, use Cargo’s registry commands.
+For a custom renderer, install the dependency-free core.
 
 ```sh
-# Desktop (GPUI Kit)
-cargo add dither-gpui gpui-kit@=0.7.3
-
-# Terminal (Ratatui)
-cargo add dither-ratatui ratatui@0.30
+cargo add dither-core --git https://github.com/DeepanshuMishraa/ditherworks
 ```
 
-```toml
-# Desktop (Rune). Use the same pinned Rune revision for the framework and
-# every patch below. These entries belong in your app workspace's root
-# Cargo.toml; Cargo does not inherit patches from dependencies.
-[dependencies]
-dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
-rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+```rust
+use dither_core::{Gradient, Tone};
 
-[patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+let grid = Gradient::new(Tone::Blue).to(Tone::Purple).render(64, 32);
+for run in grid.runs() {
+    let _rect = (run.x, run.y, run.len, 1, run.color);
+}
 ```
 
-See Rune's ["Depending on Rune" setup notes](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#depending-on-rune)
-and [hello example](https://github.com/anomalyco/rune/tree/30c564251a9c0e2687720a5b12c903af04d5f2b1/examples/hello).
-When updating Rune, check its root `Cargo.toml` and keep its listed patch crates on the same revision.
-`dither-rune` is Git-only for now: Rune is not published to crates.io under its own name, and a crate
-with a Git dependency cannot be published there.
+If you use a Rust frontend, install that crate directly. GPUI Kit and Ratatui
+re-export `dither_core`. Rune exposes it as `dither_rune::core`.
 
-The minimum supported Rust version is **1.95** for the workspace and **1.99.1** for `dither-rune`.
-A plain `cargo build` at the repo root leaves `dither-rune` out; build its gallery with
-`cargo run -p dither-rune --example gallery` on Rust 1.99.1 or newer. On Linux, Rune also needs
-`libxkbcommon-dev` and `libwayland-dev` to build; see [Rune's platform setup notes](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#linux).
+## Components
+
+| Component | Blood | GPUI | Ratatui | Rune | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Area / line / bar chart | `Grid.chart` | `DitherChart` | `Chart` | `chart` + `Cartesian` | Stacking, crosshair, tooltip, clickable legend, entrance animation |
+| Pie / donut | `Grid.pie` | `DitherPie` | `PieChart` | `chart` + `Pie` | Hover lift, centre total, gaps between slices |
+| Radar | `Grid.radar` | `DitherRadar` | `RadarChart` | `chart` + `Radar` | Rings, spokes, axis labels, series selection |
+| Sparkline | `Grid.sparkline` | `DitherSparkline` | `Sparkline` | `sparkline` | Compact chart with optional hover glow |
+| Button | `Grid.button` | `DitherButton` | `Button` + `ButtonState` | — | Texture thickens on hover and press; sparkles |
+| Avatar | `avatar` | `DitherAvatar` | `Avatar` | `avatar` | 8×8 mirrored identicon from a name; about 1.5 trillion variations |
+| Gradient | `Grid.gradient` | `DitherGradient` | `Gradient` | `gradient` | One-tone fade or two-tone blend; up, down, left, right or radial |
+| Background | `Grid.background` | `DitherBackground` | `Background` | `background` + `frame` | Animated plasma, waves, ripple, noise, aurora |
+| Meter | `Grid.meter` | `DitherMeter` | `Meter` | `meter` | Progress bar; springs to new values on GPUI |
+| Legend | — | `legend()` | `Legend` | — | Built into charts; also usable on its own |
+
+Blood and Rune draw the plot or texture. Your application supplies text, interaction,
+legends and animation scheduling. The notes describe features across the available frontends.
 
 ## Agent skill
 
 Ditherworks ships an [agent skill](.agents/skills/ditherworks/SKILL.md) that teaches coding
 agents (Claude Code, Cursor, Codex and others) the components, builders and conventions.
-Install it into your project with:
+Run this command in your project to install it.
 
 ```sh
 npx skills add DeepanshuMishraa/ditherworks
 ```
 
-## Quick start: GPUI Kit
+## Quick start with GPUI Kit
+
+```sh
+cargo add dither-gpui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add gpui-kit@=0.7.3
+```
+
+Keep the exact GPUI Kit version for compatibility with the motion library.
 
 ```rust
-use dither_gpui::prelude::*;
+use dither_gpui::prelude::{Bloom, DitherButton, DitherChart, Fill, Series, Tone};
 use gpui_kit::*;
 
 struct Dashboard { replay: u64 }
@@ -197,7 +182,7 @@ fn main() {
 }
 ```
 
-How the GPUI components are built:
+### How GPUI components work
 
 - **State.** Components are `RenderOnce` values with an `ElementId`. Hover, selection,
   entrance progress and tooltip position are kept in keyed element state, so you only
@@ -218,24 +203,24 @@ How the GPUI components are built:
 - **Callbacks.** `on_hover_change` and `on_selection_change` receive `&Option<usize>`, so
   they work with `cx.listener`.
 
-## Quick start: Ratatui
+## Quick start with Ratatui
+
+```sh
+cargo add dither-ratatui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add ratatui@0.30
+```
 
 ```rust
-use dither_ratatui::{Button, ButtonState, Chart, PieChart, prelude::*};
+use dither_ratatui::{Chart, prelude::*};
 
-let series = [
-    Series::new("Desktop", Tone::Blue, vec![186., 305., 237., 73., 209., 214.]),
-    Series::new("Mobile", Tone::Pink, vec![80., 200., 120., 190., 130., 140.]),
-];
-let labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-
-terminal.draw(|frame| {
-    let chart = Chart::area(&series)
-        .labels(&labels)
-        .hover(app.hover)          // Option<usize>, e.g. from mouse or ←/→
-        .progress(app.progress);   // 0..1, eased with dither_core::ease::out_cubic
-    frame.render_widget(chart, frame.area());
-})?;
+pub fn draw(terminal: &mut ratatui::DefaultTerminal) -> std::io::Result<()> {
+    let series = [Series::new("Visitors", Tone::Blue, [186., 305., 237., 173.])];
+    terminal.draw(|frame| {
+        let chart = Chart::area(&series).labels(&["Jan", "Feb", "Mar", "Apr"]);
+        frame.render_widget(chart, frame.area());
+    })?;
+    dither_ratatui::kitty::flush(&mut std::io::stdout())
+}
 ```
 
 Ratatui widgets are plain values, so the state lives in your app. These helpers turn mouse
@@ -248,7 +233,9 @@ positions into chart indexes:
 | `PieChart::index_at(area, col, row)` | Slice under the pointer |
 | `ButtonState::tick(style, dt)` | Advances the hover and press density animation |
 
-The widgets need a **truecolor terminal**. Most modern terminals support it.
+The widgets need a **truecolor terminal**. The [terminal gallery](https://dither.dipxsy.app/#terminal) compares all three renderers.
+
+[![Ratatui gallery with a visitor chart, donut chart, radar and sparklines in kitty](docs/screenshots/terminal-after-kitty.png)](https://dither.dipxsy.app/#terminal)
 
 ### How dots reach the terminal
 
@@ -301,20 +288,50 @@ DitherChart::area("visitors", series).dot_style(DotStyle::Round); // one compone
 dither_rune::dots(DotStyle::Round, || view(state, cx))            // a Rune subtree
 ```
 
-## Quick start: Rune
+## Quick start with Rune
 
-`dither-rune` provides small functions that return Rune elements. Give each cached element a stable
-key, pass a dot size in points, and provide the inputs used to rasterize it:
+```toml
+# Desktop (Rune). Use the same pinned Rune revision for the framework and
+# every patch below. These entries belong in your app workspace's root
+# Cargo.toml; Cargo does not inherit patches from dependencies.
+[dependencies]
+dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
+```
+
+See Rune's ["Depending on Rune" setup notes](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#depending-on-rune)
+and [hello example](https://github.com/anomalyco/rune/tree/30c564251a9c0e2687720a5b12c903af04d5f2b1/examples/hello).
+When updating Rune, check its root `Cargo.toml` and keep its listed patch crates on the same revision.
+Install Rune from Git. The `rune` crate on crates.io is an unrelated project.
+
+A plain `cargo build` at the repo root leaves `dither-rune` out. Build its gallery with
+`cargo run -p dither-rune --example gallery` on Rust 1.99.1 or newer. On Linux, Rune also needs
+`libxkbcommon-dev` and `libwayland-dev` to build. See [Rune's platform setup notes](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md#linux).
+
+Give each canvas a stable key, a dot size in points and an explicit layout size.
+This example uses static data. If the values change, pass a revision counter or
+the data’s hash in place of `"visitors-data"` to invalidate the cache.
 
 ```rust
 use dither_rune::{Cartesian, CartesianKind, Fill, Series, Tone};
 
-let series = vec![Series::new("Desktop", Tone::Blue, vec![186., 305., 237.])];
-let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
-    Cartesian::new(CartesianKind::Area, &series).render(w, h)
-});
-
-let progress = dither_rune::meter("build-progress", 3.0, 0.72, Tone::Green, Fill::Gradient);
+pub fn visitors() -> rune::El {
+    let series = [Series::new("Desktop", Tone::Blue, [186., 305., 237.])];
+    let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
+        Cartesian::new(CartesianKind::Area, &series).render(w, h)
+    });
+    let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);
+    rune::col().w_full().gap(12.0)
+        .child(chart.w_full().h(210.0))
+        .child(meter.w_full().h(18.0))
+}
 ```
 
 The frontend also provides `avatar`, `sparkline`, `gradient` and `background`. It rasterizes the
@@ -324,9 +341,9 @@ with `dither_rune::frame(time, fps)` and pass it to `background` at a modest fra
 [Rune gallery](crates/dither-rune/examples/gallery.rs) for a complete window with these helpers and
 the upstream [Rune view guide](https://github.com/anomalyco/rune/blob/30c564251a9c0e2687720a5b12c903af04d5f2b1/crates/rune/README.md).
 
-## The vocabulary
+## Rust API reference
 
-The Rust frontends share these types from `dither-core`:
+The Rust frontends share these types from `dither-core`.
 
 | Type | Values |
 | --- | --- |
@@ -338,20 +355,12 @@ The Rust frontends share these types from `dither-core`:
 | `Direction` | `Up`, `Down`, `Left`, `Right`, `Radial` |
 | `ButtonStyle` | `Solid`, `Outline`, `Ghost` |
 
-You can draw with the core directly in any renderer:
-
-```rust
-use dither_core::*;
-
-let grid: PixelGrid = Gradient::new(Tone::Blue).to(Tone::Purple).render(64, 32);
-for run in grid.runs() {
-    // run.x, run.y, run.len, run.color (RGBA)
-}
-```
-
 ## Examples
 
+Run each command from the repository root with its corresponding toolchain.
+
 ```sh
+blood run gallery.main                           # Blood UI
 cargo run -p dither-gpui    --example gallery   # desktop gallery
 cargo run -p dither-ratatui --example gallery   # terminal gallery (mouse + keyboard)
 cargo run -p dither-ratatui --example gallery -- --animate --raster braille
@@ -359,7 +368,7 @@ cargo run -p dither-rune    --example gallery   # Rune gallery (Rust 1.99.1)
 cargo run -p dither-core    --example preview -- out.ppm
 ```
 
-Terminal gallery keys:
+### Terminal gallery keys
 
 | Key | Action |
 | --- | --- |
@@ -395,10 +404,40 @@ You also need a working Vulkan driver to open windows. See the
 
 ## Redrawing efficiently
 
-For Rust animations, allocate a `PixelGrid` at the display resolution once. `Background`,
-`Gradient`, `Cartesian`, `Pie` and `Radar` can overwrite that grid. Charts still use
-temporary storage for geometry. Set the grid size in **dots**, so a 1200×540 surface
-with 3-pixel dots uses a 400×180 grid.
+Size the grid in **dots**. A 1200×540 surface with three-pixel dots needs a
+400×180 grid. Keep the grid between frames and resize it when the layout changes.
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Two-tone gradient, 400×180 | 3,594 µs | 419 µs |
+| Bar chart, 400×180 | 1,128 µs | 113 µs |
+| Sparkline, 100,000 samples | 854,464 B/frame | 25,640 B/frame |
+| Kitty upload, 1600×1000 | 10,210,481 B/frame | 1,483,895 B/frame |
+
+These Rust release benchmarks measure median rendering time or cumulative heap bytes
+allocated per frame. The kitty test measures a changed image sent to an I/O sink.
+See the [comparison](https://dither.dipxsy.app/#performance) and
+[benchmark methodology](PERFORMANCE.md) for the exact workloads and revisions.
+
+**Blood** reuses the storage owned by `dither.Grid`. The [redraw test](blood/dither/edge_tests.blood)
+enforces zero heap allocations and zero buffer copies for backgrounds, gradients,
+meters, button textures, sparklines, bloom and shimmer.
+
+```blood
+pub fn animate() fails { std.Overflow } {
+    let grid = dither.Grid.new(400, 180)?
+    let sky = dither.Background { field: .Aurora, tone: .Green, accent: .Some(.Blue) }
+    for frame in 0..60 {
+        grid.background(sky, frame.to_f32() / 30.0)
+        // Paint grid.rgba() or grid.runs before drawing the next frame.
+    }
+}
+```
+
+**Rust** supports `render_into` on `Background`, `Gradient`, `Cartesian`, `Pie` and
+`Radar`. With a reusable grid, Aurora allocated zero bytes per frame in the
+benchmark. A two-series area chart with Aura bloom allocated 136 bytes per
+frame for temporary data.
 
 ```rust
 use dither_core::{Background, Field, PixelGrid, Tone};
@@ -411,10 +450,7 @@ for frame in 0..60 {
 }
 ```
 
-Run `cargo bench -p dither-core --bench render` for release timings and cumulative
-heap bytes allocated per frame. The benchmark excludes input construction and display
-work. It includes the output grid unless the row says `reused`. See the
-[measurements and methodology](PERFORMANCE.md).
+Run the Rust core benchmarks locally with `cargo bench -p dither-core --bench render`.
 
 ## Development
 

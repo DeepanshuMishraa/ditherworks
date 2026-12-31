@@ -17,7 +17,7 @@ Keep `package.lock`. Only applications that use Blood UI need the separate `ui` 
 ```blood
 let grid = dither.Grid.new(200, 72)? // caller fails { std.Overflow }
 grid.gradient(dither.Gradient { from: .Blue, to: .Some(.Purple) })
-grid.shimmer(seconds)
+grid.shimmer(1.25) // elapsed seconds
 ```
 
 - The drawing methods `grid.meter(value, tone, fill)`, `grid.gradient(spec)`,
@@ -37,14 +37,30 @@ grid.shimmer(seconds)
 
 ## Rust
 
-| Crate | Use for | Add with |
-| --- | --- | --- |
-| `dither-gpui` | GPUI Kit desktop apps | `cargo add dither-gpui gpui-kit@=0.7.3` |
-| `dither-ratatui` | Ratatui terminal apps | `cargo add dither-ratatui ratatui@0.30` |
-| `dither-rune` | Rune native desktop apps | Git dependency; see [Rune setup](#rune) |
-| `dither-core` | Any other renderer (game engine, image encoder, canvas) | `cargo add dither-core` |
+Use Git dependencies for the current rendering and memory improvements. Pick the
+matching integration and keep the application’s existing lockfile.
 
-Rules that matter:
+| Crate | Use for | Setup |
+| --- | --- | --- |
+| `dither-gpui` | GPUI Kit desktop apps | [GPUI Kit commands](https://dither.dipxsy.app/#gpui) |
+| `dither-ratatui` | Ratatui terminal apps | [Ratatui commands](https://dither.dipxsy.app/#ratatui) |
+| `dither-rune` | Rune desktop apps | [Rune setup](#rune-dither-rune) |
+| `dither-core` | Other renderers | [Rust core command](https://dither.dipxsy.app/#rust) |
+
+```sh
+# GPUI Kit
+cargo add dither-gpui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add gpui-kit@=0.7.3
+
+# Ratatui
+cargo add dither-ratatui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add ratatui@0.30
+
+# Standalone renderer
+cargo add dither-core --git https://github.com/DeepanshuMishraa/ditherworks
+```
+
+### Compatibility
 
 - MSRV is **Rust 1.95**, edition 2024.
 - `dither-gpui` requires `gpui-kit` pinned to **exactly `=0.7.3`** (the version `gpui-motion-kit 0.5` is built against). Do not bump it.
@@ -56,7 +72,7 @@ Rules that matter:
 
 `dither-rune` paints `dither-core`'s `PixelGrid` as Rune shapes, one rectangle per
 horizontal run of equal pixels. Rune is Git-only at the pinned revision below, so
-keep `dither-rune`, `rune`, and Rune's patch crates on that same revision. Cargo
+keep `rune` and Rune’s patch crates on that same revision. Fetch `dither-rune` from Ditherworks. Cargo
 patches belong in the application workspace root; patches in a dependency are not
 inherited. This frontend requires Rust **1.99.1+** (the rest of this workspace uses
 1.95) and Linux builds need `libxkbcommon-dev libwayland-dev`.
@@ -110,7 +126,7 @@ Slice::new("Chrome", 275.0, Tone::Blue).fill(Fill::Dotted)
 ## GPUI Kit (`dither-gpui`)
 
 ```rust
-use dither_gpui::prelude::*;   // components + core vocabulary + Disableable
+use dither_gpui::prelude::{Fill, *}; // Disambiguate Fill from gpui_kit::Fill.
 use gpui_kit::*;
 ```
 
@@ -224,13 +240,13 @@ breathe and sparkle; shapes don't move. Redraw on a timer (~30–60 fps) while a
 ```rust
 use dither_core::*;
 
-let mut grid: PixelGrid = Gradient::new(Tone::Blue).to(Tone::Purple).direction(Direction::Radial).render(64, 32);
+let grid: PixelGrid = Gradient::new(Tone::Blue).to(Tone::Purple).direction(Direction::Radial).render(64, 32);
 let grid = Background::new(Field::Plasma, Tone::Green).accent(Tone::Blue).render(w, h, time);
 let grid = Cartesian::new(CartesianKind::Area, &series).render(w, h);
 let grid = Pie::new(&slices).render(w, h);
 let grid = avatar("Ada Lovelace", None);          // 8×8 mirrored identicon
 let grid = meter(w, h, 0.62, Tone::Orange, Fill::Dotted);
-let grid = sparkline(&values, Tone::Blue, w, h, false, 1.0);
+let mut grid = sparkline(&values, Tone::Blue, w, h, false, 1.0);
 grid.bloom(Bloom::Low);                            // in place, needs `mut`
 
 for run in grid.runs() {
@@ -245,5 +261,7 @@ the Rust frontends use. For repeated redraws, `Gradient`, `Background`, `Cartesi
 ## Reference
 
 - Docs and live demos: https://dither.dipxsy.app/
-- Galleries: `cargo run -p dither-gpui --example gallery`, `cargo run -p dither-ratatui --example gallery`
+- [Blood gallery](https://dither.dipxsy.app/#blood) and [terminal comparisons](https://dither.dipxsy.app/#terminal)
+- [Measurement methodology](https://github.com/DeepanshuMishraa/ditherworks/blob/main/PERFORMANCE.md) and [benchmarks](https://dither.dipxsy.app/#performance)
+- Rust galleries run with `cargo run -p <crate> --example gallery` for `dither-gpui`, `dither-ratatui` and `dither-rune`.
 - Source: https://github.com/DeepanshuMishraa/ditherworks

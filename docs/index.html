@@ -264,7 +264,7 @@ for frame in 0..60 {
           <p>Components are <code>RenderOnce</code> values with an id. Hover, selection, entrance and tooltip state are kept for you.</p>
           <pre class="cmd"><code class="language-sh">cargo add dither-gpui --git https://github.com/DeepanshuMishraa/ditherworks
 cargo add gpui-kit@=0.7.3</code></pre>
-          <pre><code class="language-rust">use dither_gpui::prelude::*;
+          <pre><code class="language-rust">use dither_gpui::prelude::{Bloom, DitherChart, Fill, Series, Tone};
 
 DitherChart::area("visitors", vec![
     Series::new("Desktop", Tone::Blue, vec![186., 305., 237., 73., 209., 214.]),
@@ -293,14 +293,19 @@ fn draw(terminal: &amp;mut ratatui::DefaultTerminal) -&gt; std::io::Result&lt;()
         </div>
 
         <div class="tab-panel" role="tabpanel" id="p-rune" aria-labelledby="rune" hidden>
-          <p>Helpers return Rune elements that paint a <code>PixelGrid</code> as shapes. Your app owns labels, input and redraws. Installed from Git, see <a href="#rune-setup">Rune setup</a>.</p>
-          <pre><code class="language-rust">use dither_rune::{Cartesian, CartesianKind, Series, Tone, Fill};
+          <p>Helpers return Rune elements that paint a <code>PixelGrid</code> as shapes. Your app owns labels, input and redraws. Follow the <a href="#rune-setup">Git setup</a>. For changing data, replace the static cache input with a revision counter.</p>
+          <pre><code class="language-rust">use dither_rune::{Cartesian, CartesianKind, Fill, Series, Tone};
 
-let series = vec![Series::new("Desktop", Tone::Blue, vec![186., 305., 237.])];
-let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
-    Cartesian::new(CartesianKind::Area, &amp;series).render(w, h)
-});
-let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);</code></pre>
+pub fn visitors() -&gt; rune::El {
+    let series = [Series::new("Desktop", Tone::Blue, [186., 305., 237.])];
+    let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
+        Cartesian::new(CartesianKind::Area, &amp;series).render(w, h)
+    });
+    let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);
+    rune::col().w_full().gap(12.0)
+        .child(chart.w_full().h(210.0))
+        .child(meter.w_full().h(18.0))
+}</code></pre>
         </div>
       </div>
     </section>
