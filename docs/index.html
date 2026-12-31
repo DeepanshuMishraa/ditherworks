@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=redo-1">
+  <link rel="stylesheet" href="style.css?v=toolkits-1">
 </head>
 <body>
   <header class="top">
@@ -44,12 +44,10 @@
     <section class="wrap hero">
       <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Blood · GPUI Kit · Ratatui · Rune</p>
       <h1>Dithered interfaces<br>for any surface.</h1>
-      <p class="lede">Draw charts, buttons, gradients and animated backgrounds with ordered dithering. Use Blood or Rust on the desktop, in the terminal or with your own renderer.</p>
+      <p class="lede">Build charts, buttons and animated backgrounds in Blood or Rust. Draw with native UI components or bring the pixels to your own renderer.</p>
       <div class="actions">
-        <button type="button" class="install" data-copy="cargo add dither-gpui" aria-label="Copy install command">
-          <span class="install-prompt" aria-hidden="true">$</span><span class="install-text">cargo add dither-gpui</span><span class="install-hint" aria-hidden="true">Copy</span>
-        </button>
-        <a class="btn" href="#install">Get started</a>
+        <a class="btn" href="#blood">Start with Blood</a>
+        <a class="btn secondary" href="#rust">Start with Rust</a>
       </div>
 
       <figure class="card hero-card">
@@ -87,30 +85,37 @@
       <div class="section-head">
         <div>
           <p class="kicker">Components</p>
-          <h2>Everything you need for a textured UI.</h2>
-          <p class="sub">Charts, controls and surfaces. Hover over the demos to try them.</p>
+          <h2>Explore the components.</h2>
+          <p class="sub">Choose a toolkit to see its API names under each demo.</p>
         </div>
-        <span class="toggles">
+        <div class="toggles">
+          <select id="api" aria-label="Component API">
+            <option value="blood">Blood</option>
+            <option value="rust">Rust core</option>
+            <option value="gpui">GPUI Kit</option>
+            <option value="ratatui">Ratatui</option>
+            <option value="rune">Rune</option>
+          </select>
           <button type="button" class="chip" data-shimmer-toggle aria-pressed="false">Shimmer</button>
           <button type="button" class="chip" data-round-toggle aria-pressed="false">Round dots</button>
-        </span>
+        </div>
       </div>
 
       <div class="grid">
         <figure class="card spec">
           <div class="stage center"><canvas data-demo="pie" class="sq" role="img" aria-label="Donut chart"></canvas><div class="pie-center" id="pie-center"></div></div>
-          <figcaption><h3>Pie &amp; donut</h3><code>DitherPie</code></figcaption>
+          <figcaption><h3>Pie &amp; donut</h3><code data-blood="Grid.pie" data-rust="Pie" data-gpui="DitherPie" data-ratatui="PieChart" data-rune="chart + Pie">Grid.pie</code></figcaption>
         </figure>
         <figure class="card spec">
           <div class="stage center"><canvas data-demo="radar" class="sq" role="img" aria-label="Radar chart"></canvas></div>
-          <figcaption><h3>Radar</h3><code>DitherRadar</code></figcaption>
+          <figcaption><h3>Radar</h3><code data-blood="Grid.radar" data-rust="Radar" data-gpui="DitherRadar" data-ratatui="RadarChart" data-rune="chart + Radar">Grid.radar</code></figcaption>
         </figure>
         <figure class="card spec">
           <div class="stage pad">
             <div class="stat"><span class="stat-label">Revenue</span><span class="stat-value">$48.2k <em>+12.4%</em></span></div>
             <canvas data-demo="spark" class="spark" role="img" aria-label="Sparkline"></canvas>
           </div>
-          <figcaption><h3>Sparkline</h3><code>DitherSparkline</code></figcaption>
+          <figcaption><h3>Sparkline</h3><code data-blood="Grid.sparkline" data-rust="sparkline" data-gpui="DitherSparkline" data-ratatui="Sparkline" data-rune="sparkline">Grid.sparkline</code></figcaption>
         </figure>
         <figure class="card spec">
           <div class="stage center buttons">
@@ -118,14 +123,14 @@
             <button class="dbtn" data-tone="blue" data-style="outline"><canvas aria-hidden="true"></canvas><span>Preview</span></button>
             <button class="dbtn" data-tone="pink" data-style="ghost"><canvas aria-hidden="true"></canvas><span>Dismiss</span></button>
           </div>
-          <figcaption><h3>Button</h3><code>DitherButton</code></figcaption>
+          <figcaption><h3>Button</h3><code data-blood="Grid.button" data-rust="button_texture" data-gpui="DitherButton" data-ratatui="Button" data-rune="Custom canvas">Grid.button</code></figcaption>
         </figure>
         <figure class="card spec">
           <div class="stage center col">
             <canvas data-demo="avatar" class="avatar" role="img" aria-label="Generated avatar"></canvas>
             <input id="avatar-name" class="field" value="Ada Lovelace" aria-label="Name for the avatar" spellcheck="false" autocomplete="off">
           </div>
-          <figcaption><h3>Avatar</h3><code>DitherAvatar</code></figcaption>
+          <figcaption><h3>Avatar</h3><code data-blood="avatar" data-rust="avatar" data-gpui="DitherAvatar" data-ratatui="Avatar" data-rune="avatar">avatar</code></figcaption>
         </figure>
         <figure class="card spec">
           <div class="stage gradients">
@@ -133,12 +138,12 @@
             <canvas data-demo="grad" data-from="orange" data-to="pink" data-dir="right"></canvas>
             <canvas data-demo="grad" data-from="green" data-dir="up"></canvas>
           </div>
-          <figcaption><h3>Gradient</h3><code>DitherGradient</code></figcaption>
+          <figcaption><h3>Gradient</h3><code data-blood="Grid.gradient" data-rust="Gradient" data-gpui="DitherGradient" data-ratatui="Gradient" data-rune="gradient">Grid.gradient</code></figcaption>
         </figure>
         <figure class="card spec wide">
           <div class="stage bg"><canvas data-demo="bg" role="img" aria-label="Animated dithered background"></canvas></div>
           <figcaption>
-            <div><h3>Background</h3><code>DitherBackground</code></div>
+            <div><h3>Background</h3><code data-blood="Grid.background" data-rust="Background" data-gpui="DitherBackground" data-ratatui="Background" data-rune="background">Grid.background</code></div>
             <div class="seg" id="field-seg" role="group" aria-label="Background field">
               <button type="button" aria-pressed="false" data-field="plasma">Plasma</button>
               <button type="button" aria-pressed="false" data-field="waves">Waves</button>
@@ -154,7 +159,7 @@
             <canvas data-demo="meter" data-fill="dotted" data-tone="blue"></canvas>
             <canvas data-demo="meter" data-fill="hatched" data-tone="orange"></canvas>
           </div>
-          <figcaption><h3>Meter</h3><code>DitherMeter</code></figcaption>
+          <figcaption><h3>Meter</h3><code data-blood="Grid.meter" data-rust="meter" data-gpui="DitherMeter" data-ratatui="Meter" data-rune="meter">Grid.meter</code></figcaption>
         </figure>
       </div>
 
@@ -178,22 +183,86 @@
         <div>
           <p class="kicker">Frontends</p>
           <h2>Choose your toolkit.</h2>
-          <p class="sub">Use a native component or draw the pixels with your own renderer.</p>
+          <p class="sub">Use the Git dependencies below to get the latest rendering improvements on main.</p>
         </div>
       </div>
 
       <div class="card tabs" data-tabs>
         <div class="tab-list" role="tablist" aria-label="Frontend">
-          <button type="button" role="tab" id="t-gpui" aria-controls="p-gpui" aria-selected="true">GPUI Kit</button>
-          <button type="button" role="tab" id="t-ratatui" aria-controls="p-ratatui" aria-selected="false" tabindex="-1">Ratatui</button>
-          <button type="button" role="tab" id="t-rune" aria-controls="p-rune" aria-selected="false" tabindex="-1">Rune</button>
-          <button type="button" role="tab" id="t-blood" aria-controls="p-blood" aria-selected="false" tabindex="-1">Blood</button>
-          <button type="button" role="tab" id="t-core" aria-controls="p-core" aria-selected="false" tabindex="-1">Core</button>
+          <button type="button" role="tab" id="blood" aria-controls="p-blood" aria-selected="true">Blood</button>
+          <button type="button" role="tab" id="rust" aria-controls="p-rust" aria-selected="false" tabindex="-1">Rust core</button>
+          <button type="button" role="tab" id="gpui" aria-controls="p-gpui" aria-selected="false" tabindex="-1">GPUI Kit</button>
+          <button type="button" role="tab" id="ratatui" aria-controls="p-ratatui" aria-selected="false" tabindex="-1">Ratatui</button>
+          <button type="button" role="tab" id="rune" aria-controls="p-rune" aria-selected="false" tabindex="-1">Rune</button>
         </div>
 
-        <div class="tab-panel" role="tabpanel" id="p-gpui" aria-labelledby="t-gpui">
+        <div class="tab-panel" role="tabpanel" id="p-blood" aria-labelledby="blood">
+          <p>Install <code>dither</code> in a Blood 0.0.28 package. The library produces RGBA pixels and horizontal runs. Only the window example needs <code>ui</code>.</p>
+          <pre class="cmd"><code class="language-sh">blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither</code></pre>
+          <div class="blood-demo">
+            <figure class="card">
+              <button type="button" id="next-plot" aria-label="Show next Blood chart">
+                <img id="blood-img" src="screenshots/blood-area.png" width="648" height="552" loading="lazy" alt="Blood UI gallery showing a blue and pink area chart, an aurora and a 72% progress bar">
+              </button>
+              <figcaption>
+                <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/blood/gallery/main.blood">Blood UI gallery ↗</a>
+                <div class="seg" id="blood-kind" role="group" aria-label="Blood chart type">
+                  <button type="button" aria-pressed="true">Area</button>
+                  <button type="button" aria-pressed="false">Line</button>
+                  <button type="button" aria-pressed="false">Bar</button>
+                </div>
+              </figcaption>
+            </figure>
+            <div class="plot-source">
+              <pre><code id="blood-code" class="language-blood">pub fn plot() -&gt; dither.Grid fails { std.Overflow } {
+    let grid = dither.Grid.new(200, 72)?
+    let series: Vec&lt;dither.Series&gt; = [
+        dither.Series {
+            tone: .Blue
+            values: [
+                186.0, 305.0, 237.0, 173.0,
+                209.0, 214.0, 280.0, 320.0,
+                260.0, 290.0, 340.0, 310.0
+            ]
+        }
+        dither.Series {
+            tone: .Pink, fill: .Hatched
+            values: [
+                80.0, 200.0, 120.0, 190.0,
+                130.0, 140.0, 160.0, 150.0,
+                210.0, 180.0, 220.0, 260.0
+            ]
+        }
+    ]
+    grid.chart(series, dither.Chart { kind: .Area })
+    grid.bloom(.Low)
+    move grid
+}</code></pre>
+            </div>
+          </div>
+          <p>Switch chart types to see the matching code and a screenshot from the native app. Run the gallery from a Ditherworks checkout.</p>
+          <pre class="cmd"><code class="language-sh">blood pkg fetch
+blood run gallery.main</code></pre>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="p-rust" aria-labelledby="rust" hidden>
+          <p>Use <code>dither-core</code> with Rust 1.95 or newer. Allocate a grid once and redraw it at the dot resolution of your canvas.</p>
+          <pre class="cmd"><code class="language-sh">cargo add dither-core --git https://github.com/DeepanshuMishraa/ditherworks</code></pre>
+          <pre><code class="language-rust">use dither_core::{Background, Field, PixelGrid, Tone};
+
+let mut grid = PixelGrid::new(400, 180);
+let sky = Background::new(Field::Aurora, Tone::Green).accent(Tone::Blue);
+for frame in 0..60 {
+    sky.render_into(&amp;mut grid, frame as f32 / 30.0);
+    // Paint grid.runs() with your renderer here.
+}</code></pre>
+          <p>For a ready-made Rust integration, select GPUI Kit, Ratatui or Rune above.</p>
+        </div>
+
+        <div class="tab-panel" role="tabpanel" id="p-gpui" aria-labelledby="gpui" hidden>
           <p>Components are <code>RenderOnce</code> values with an id. Hover, selection, entrance and tooltip state are kept for you.</p>
-          <pre class="cmd"><code class="language-sh">cargo add dither-gpui gpui-kit@=0.7.3</code></pre>
+          <pre class="cmd"><code class="language-sh">cargo add dither-gpui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add gpui-kit@=0.7.3</code></pre>
           <pre><code class="language-rust">use dither_gpui::prelude::*;
 
 DitherChart::area("visitors", vec![
@@ -206,24 +275,23 @@ DitherChart::area("visitors", vec![
 .shimmer(true)</code></pre>
         </div>
 
-        <div class="tab-panel" role="tabpanel" id="p-ratatui" aria-labelledby="t-ratatui" hidden>
+        <div class="tab-panel" role="tabpanel" id="p-ratatui" aria-labelledby="ratatui" hidden>
           <p>Widgets are plain values and your app owns the state. Dots reach the terminal as kitty graphics in kitty and Ghostty, and as braille everywhere else.</p>
-          <pre class="cmd"><code class="language-sh">cargo add dither-ratatui ratatui@0.30</code></pre>
+          <pre class="cmd"><code class="language-sh">cargo add dither-ratatui --git https://github.com/DeepanshuMishraa/ditherworks
+cargo add ratatui@0.30</code></pre>
           <pre><code class="language-rust">use dither_ratatui::{Chart, prelude::*};
 
-terminal.draw(|frame| {
-    let chart = Chart::area(&amp;series)
-        .labels(&amp;labels)
-        .progress(ease::out_cubic(t))
-        .shimmer(true)
-        .time(elapsed_secs);
-    frame.render_widget(chart, area);
-})?;
-// Send kitty image uploads after the frame.
-dither_ratatui::kitty::flush(&amp;mut std::io::stdout())?;</code></pre>
+fn draw(terminal: &amp;mut ratatui::DefaultTerminal) -&gt; std::io::Result&lt;()&gt; {
+    let series = [Series::new("Visitors", Tone::Blue, [186., 305., 237., 173.])];
+    terminal.draw(|frame| {
+        let chart = Chart::area(&amp;series).labels(&amp;["Jan", "Feb", "Mar", "Apr"]);
+        frame.render_widget(chart, frame.area());
+    })?;
+    dither_ratatui::kitty::flush(&amp;mut std::io::stdout())
+}</code></pre>
         </div>
 
-        <div class="tab-panel" role="tabpanel" id="p-rune" aria-labelledby="t-rune" hidden>
+        <div class="tab-panel" role="tabpanel" id="p-rune" aria-labelledby="rune" hidden>
           <p>Helpers return Rune elements that paint a <code>PixelGrid</code> as shapes. Your app owns labels, input and redraws. Installed from Git, see <a href="#rune-setup">Rune setup</a>.</p>
           <pre><code class="language-rust">use dither_rune::{Cartesian, CartesianKind, Series, Tone, Fill};
 
@@ -232,35 +300,6 @@ let chart = dither_rune::chart("visitors", 3.0, "visitors-data", |w, h| {
     Cartesian::new(CartesianKind::Area, &amp;series).render(w, h)
 });
 let meter = dither_rune::meter("build", 3.0, 0.72, Tone::Green, Fill::Gradient);</code></pre>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="p-blood" aria-labelledby="t-blood" hidden>
-          <p>Use <code>dither</code> from Blood 0.0.28. Draw into a reusable grid, then pass the RGBA bytes to Blood UI or paint the horizontal runs yourself.</p>
-          <pre class="cmd"><code class="language-sh">blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither</code></pre>
-          <pre><code class="language-blood">pub fn plot() -&gt; dither.Grid fails { std.Overflow } {
-    let grid = dither.Grid.new(200, 72)?
-    let series: Vec&lt;dither.Series&gt; = [
-        dither.Series { tone: .Blue, values: [186.0, 305.0, 237.0, 173.0] }
-        dither.Series { tone: .Pink, fill: .Hatched, values: [80.0, 200.0, 120.0, 190.0] }
-    ]
-    grid.chart(series, dither.Chart { kind: .Area, stacked: true })
-    grid.bloom(.Low)
-    move grid
-}</code></pre>
-          <p>Use <code>window.upload_image(grid.rgba(), grid.width(), grid.height())</code> to create an image. The <a href="https://github.com/DeepanshuMishraa/ditherworks/blob/main/blood/gallery/main.blood">Blood UI gallery</a> shows how to draw and release it.</p>
-        </div>
-
-        <div class="tab-panel" role="tabpanel" id="p-core" aria-labelledby="t-core" hidden>
-          <p>Everything rasterizes into a <code>PixelGrid</code>. Paint its runs with any renderer: a game engine, an image encoder or a web canvas.</p>
-          <pre class="cmd"><code class="language-sh">cargo add dither-core</code></pre>
-          <pre><code class="language-rust">use dither_core::*;
-
-let mut grid = Gradient::new(Tone::Blue).to(Tone::Purple).render(64, 32);
-grid.shimmer(time); // optional
-
-for run in grid.runs() {
-    paint(run.x, run.y, run.len, run.color);
-}</code></pre>
         </div>
       </div>
     </section>
@@ -298,22 +337,30 @@ for run in grid.runs() {
         <div>
           <p class="kicker">Install</p>
           <h2>Get started.</h2>
-          <p class="sub">Choose a package for your project or install the agent skill.</p>
+          <p class="sub">Choose a toolkit, try its gallery or install the agent skill.</p>
         </div>
       </div>
 
       <ol class="steps">
         <li>
-          <h3>Add a package</h3>
-          <p>In a <a href="https://github.com/anomalyco/blood">Blood</a> 0.0.28 package, add <code>dither</code> from Git and commit <code>package.lock</code>. Run <code>blood run gallery.main</code> in a Ditherworks checkout to try the gallery.</p>
-          <pre class="cmd"><code class="language-sh">blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither</code></pre>
-          <p>Rust 1.95 or newer. <code>dither-gpui</code> and <code>dither-ratatui</code> re-export the core.</p>
-          <pre class="cmd"><code class="language-sh">cargo add dither-gpui gpui-kit@=0.7.3   # desktop
-cargo add dither-ratatui ratatui@0.30   # terminal
-cargo add dither-core                   # anything else</code></pre>
+          <h3>Choose your package</h3>
+          <p>Use <a href="#blood">Blood</a> 0.0.28 with the native <code>dither</code> package. Commit <code>package.lock</code> to pin the Git revision.</p>
+          <p>Rust 1.95+ supports <a href="#gpui">GPUI Kit</a>, <a href="#ratatui">Ratatui</a> and <a href="#rust">the standalone core</a>. <a href="#rune-setup">Rune</a> needs Rust 1.99.1+ and Cargo patches in your workspace root.</p>
+          <p>Each toolkit tab has its own install command or setup guide.</p>
         </li>
         <li>
-          <h3>Or ask your agent</h3>
+          <h3>Try the galleries</h3>
+          <p>Run a gallery from the repository root. Each Rust gallery also accepts <code>--animate</code> after <code>--</code>.</p>
+          <pre class="cmd"><code class="language-sh">git clone https://github.com/DeepanshuMishraa/ditherworks.git
+cd ditherworks</code></pre>
+          <pre class="cmd"><code class="language-sh">blood pkg fetch
+blood run gallery.main</code></pre>
+          <pre class="cmd"><code class="language-sh">cargo run -p dither-gpui --example gallery</code></pre>
+          <pre class="cmd"><code class="language-sh">cargo run -p dither-ratatui --example gallery</code></pre>
+          <pre class="cmd"><code class="language-sh">cargo run -p dither-rune --example gallery</code></pre>
+        </li>
+        <li>
+          <h3>Work with a coding agent</h3>
           <p>Install the agent skill, then ask Claude Code, Cursor or Codex to add dithering to a screen.</p>
           <pre class="cmd"><code class="language-sh">npx skills add DeepanshuMishraa/ditherworks</code></pre>
           <details class="more">
@@ -340,7 +387,7 @@ dither_rune::dots(DotStyle::Round, || view(state, cx))  // Rune</code></pre>
       <div class="faq">
         <details class="more" id="rune-setup">
           <summary>Rune setup (Git only)</summary>
-          <p>Needs Rust 1.99.1+. Put both dependencies and all five patches in your workspace root, on the same revision. Cargo does not inherit patches from dependencies. On Linux, install <code>libxkbcommon-dev</code> and <code>libwayland-dev</code>.</p>
+          <p>Needs Rust 1.99.1+. Put both dependencies and all five patches in your workspace root. Pin Rune and its patches to the same Rune revision. Cargo does not inherit patches from dependencies. On Linux, install <code>libxkbcommon-dev</code> and <code>libwayland-dev</code>.</p>
           <pre><code class="language-toml">[dependencies]
 dither-rune = { git = "https://github.com/DeepanshuMishraa/ditherworks", package = "dither-rune" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "30c564251a9c0e2687720a5b12c903af04d5f2b1" }
@@ -376,7 +423,7 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
           <summary>Accessibility</summary>
           <ul class="plain">
             <li>GPUI respects reduced motion automatically. In Blood, Rune and Ratatui, pause animation in the host app.</li>
-            <li><code>DitherButton</code> wraps the GPUI Kit <code>Button</code>: focus, Tab order, Enter and Space come from Kit.</li>
+            <li><code data-blood="Grid.button" data-rust="button_texture" data-gpui="DitherButton" data-ratatui="Button" data-rune="Custom canvas">Grid.button</code> wraps the GPUI Kit <code>Button</code>: focus, Tab order, Enter and Space come from Kit.</li>
             <li>Charts are labelled figures, meters are progress indicators, legend entries are focusable buttons.</li>
             <li>Axes, tooltips and legends follow the active theme in light and dark.</li>
           </ul>
@@ -392,7 +439,7 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
     </div>
   </footer>
 
-  <script src="dither.js?v=gallery-1"></script>
+  <script src="dither.js?v=toolkits-1"></script>
   <script src="stars.js?v=blood-1"></script>
 </body>
 </html>

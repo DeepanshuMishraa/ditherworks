@@ -647,23 +647,18 @@
   const onScroll = () => top.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-  const tocLinks = $$('.toc a');
-  const spy = new IntersectionObserver(entries => {
-    for (const e of entries) if (e.isIntersecting)
-      tocLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id));
-  }, { rootMargin: '-40% 0px -55% 0px' });
-  $$('.content section[id]').forEach(s => spy.observe(s));
-
-  // Copy helper.
-  async function copyText(text, label, idle) {
-    try { await navigator.clipboard.writeText(text); label.textContent = 'Copied'; }
-    catch { label.textContent = 'Press ⌘C'; }
-    setTimeout(() => (label.textContent = idle), 1400);
+  // Read the displayed code at click time, including the selected chart.
+  async function copyCode(code, button) {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      const selection = getSelection();
+      selection.selectAllChildren(code);
+      button.textContent = 'Selected';
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 1400);
   }
-  $$('[data-copy]').forEach(b => {
-    const hint = b.querySelector('.install-hint') || b, idle = hint.textContent;
-    b.addEventListener('click', () => copyText(b.dataset.copy, hint, idle));
-  });
 
   // Minimal, language-aware syntax tinting + copy buttons. Each rule has four
   // groups: comment, string, keyword, number.
@@ -672,7 +667,7 @@
     blood: /(\/\/.*$)|("(?:[^"\\]|\\.)*")|\b(let|fn|for|in|mut|pub|struct|move|match|if|else|return|true|false|fails|needs)\b|\b(\d+(?:\.\d*)?)/gm,
     rust: /(\/\/.*$)|("(?:[^"\\]|\\.)*")|\b(use|let|fn|impl|for|in|mut|pub|struct|self|move|match|if|else|return|true|false|vec)\b|\b(\d+(?:\.\d*)?)/gm,
     toml: /(#.*$)|("(?:[^"\\]|\\.)*")|(^\[[^\]\n]+\])|\b(\d+(?:\.\d*)?)\b/gm,
-    sh: /(#.*$)|("(?:[^"\\]|\\.)*")|(^(?:blood|cargo|npx)\b)|(\0)/gm,
+    sh: /(#.*$)|("(?:[^"\\]|\\.)*")|(^(?:blood|cargo|npx|git|cd)\b)|(\0)/gm,
   };
   function tint(src, lang) {
     const rx = RULES[lang];
@@ -700,34 +695,71 @@
     const b = document.createElement('button');
     b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
     b.setAttribute('aria-label', 'Copy code');
-    b.addEventListener('click', () => copyText(src, b, 'Copy'));
+    b.addEventListener('click', () => copyCode(code, b));
     box.appendChild(b);
   });
 
-  // Tabs.
-  $$('[data-tabs]').forEach(root => {
-    const tabs = $$('[role="tab"]', root);
-    const select = (t, focus) => {
-      tabs.forEach(x => {
-        const on = x === t;
-        x.setAttribute('aria-selected', String(on));
-        x.tabIndex = on ? 0 : -1;
-        document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
-      });
-      if (focus) t.focus();
-    };
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => select(t));
-      t.addEventListener('keydown', e => {
-        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-        if (d) { e.preventDefault(); select(tabs[(i + d + tabs.length) % tabs.length], true); }
-      });
+  // The three screenshots come from the same native Blood UI window.
+  const kinds = $$('#blood-kind button'), example = $('#blood-code');
+  const template = example.textContent;
+  let kindIndex = 0;
+  function showPlot(index) {
+    kindIndex = index;
+    const kind = kinds[index].textContent;
+    kinds.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    const img = $('#blood-img');
+    img.src = `screenshots/blood-${kind.toLowerCase()}.png`;
+    img.alt = `Blood UI gallery showing a blue and pink ${kind.toLowerCase()} chart, an aurora and a 72% progress bar`;
+    example.innerHTML = tint(template.replace('kind: .Area', 'kind: .' + kind), 'blood');
+    $('.plot-source .copy').textContent = 'Copy';
+  }
+  kinds.forEach((b, i) => b.addEventListener('click', () => showPlot(i)));
+  $('#next-plot').addEventListener('click', () => showPlot((kindIndex + 1) % kinds.length));
+
+  // Share one toolkit choice between the component captions and install tabs.
+  const api = $('#api'), tabs = $$('[data-tabs] [role="tab"]');
+  function selectToolkit(tab) {
+    api.value = tab.id;
+    $$('.spec code[data-blood]').forEach(label => { label.textContent = label.dataset[tab.id]; });
+    for (const t of tabs) {
+      const selected = t === tab;
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+    }
+  }
+  api.addEventListener('change', () => selectToolkit(document.getElementById(api.value)));
+  function chooseTab(tab) {
+    selectToolkit(tab);
+    history.replaceState(null, '', '#' + tab.id);
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => chooseTab(tab));
+    tab.addEventListener('keydown', e => {
+      let next;
+      switch (e.key) {
+        case 'ArrowRight': next = tabs[(i + 1) % tabs.length]; break;
+        case 'ArrowLeft': next = tabs[(i + tabs.length - 1) % tabs.length]; break;
+        case 'Home': next = tabs[0]; break;
+        case 'End': next = tabs[tabs.length - 1]; break;
+        default: return;
+      }
+      e.preventDefault();
+      chooseTab(next);
+      next.focus();
     });
+  });
+  // Select before native anchor navigation so the destination height is final,
+  // even when a link points at the current fragment.
+  $$('a[href^="#"]').forEach(link => {
+    const tab = tabs.find(t => t.id === link.hash.slice(1));
+    if (tab) link.addEventListener('click', () => selectToolkit(tab));
   });
 
   // Open a <details> when a link points into it.
   const openTarget = () => {
     const el = location.hash && document.getElementById(location.hash.slice(1));
+    if (tabs.includes(el)) selectToolkit(el);
     if (el && el.tagName === 'DETAILS') el.open = true;
   };
   addEventListener('hashchange', openTarget); openTarget();
