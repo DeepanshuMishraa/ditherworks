@@ -345,7 +345,7 @@ fn draw(f: &mut Frame, app: &mut App) {
     );
     let help = match app.page {
         Page::Charts => format!(
-            " ←/→ crosshair · k kind ({:?}) · s stack ({}) · f fill ({}) · b bloom ({}) · r replay · click legend to toggle · q quit",
+            " ←/→ point · k {:?} · s stack ({}) · f {} · b bloom ({}) · r replay · click legend · q quit",
             app.kind,
             if app.stacked { "on" } else { "off" },
             Fill::ALL[app.fill % 4].name(),
@@ -610,7 +610,7 @@ fn run(terminal: &mut DefaultTerminal, mut app: App) -> io::Result<()> {
 
 /// `--snapshot <dir>`: renders every page off-screen and writes each
 /// cell (symbol, colours, modifiers) to `<dir>/<page>.json` instead of
-/// starting the interactive app. `docs/render_snapshot.py` turns a dump
+/// starting the interactive app. `scripts/render_snapshot.py` turns a dump
 /// into a PNG, decoding kitty graphics the way a terminal would.
 fn snapshot(dir: &str, mut app: App, time: Option<f32>) -> io::Result<()> {
     use ratatui::backend::TestBackend;

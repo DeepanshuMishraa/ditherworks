@@ -448,9 +448,6 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const swatch = tone => `<span class="sw" style="background:${color(tone, 0.6, 1)}"></span>`;
 
-  // Logo
-  $$('[data-demo="logo"]').forEach(c => demo(c, c.getBoundingClientRect().width / 8 || 2.25, () => avatar('Ditherworks')));
-
   // Hero chart
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const SERIES = [

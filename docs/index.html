@@ -3,13 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ditherworks</title>
+  <title>Ditherworks · Dithered interfaces for Blood and Rust</title>
   <meta name="description" content="Ordered-dither charts, buttons, gradients and backgrounds for Blood, GPUI Kit, Rune and Ratatui.">
   <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://dither.dipxsy.app/">
+  <meta property="og:url" content="https://dither.dipxsy.app/">
+  <meta property="og:type" content="website">
   <meta property="og:title" content="Ditherworks">
   <meta property="og:description" content="Dithered charts and controls for Blood and Rust apps.">
   <meta property="og:image" content="https://dither.dipxsy.app/preview.png">
+  <meta property="og:image:alt" content="Ditherworks charts, gradients, avatars and progress bars on a dark background">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +25,7 @@
   <header class="top">
     <div class="wrap top-inner">
       <a class="mark" href="#" aria-label="Ditherworks home">
-        <canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>
+        <img class="logo" src="favicon.svg" width="18" height="18" alt="">
         <span>Ditherworks</span>
       </a>
       <nav class="nav" aria-label="Primary">
@@ -266,8 +270,8 @@ for run in grid.runs() {
       <div class="section-head">
         <div>
           <p class="kicker">Terminal</p>
-          <h2>Real dots, not blocks.</h2>
-          <p class="sub">The same gallery at the same size. Each dot is its own small round mark instead of a full character cell.</p>
+          <h2>Three ways to draw terminal pixels.</h2>
+          <p class="sub">Compare the same Ratatui charts with kitty graphics, braille and half blocks. The renderer adapts to your terminal.</p>
         </div>
       </div>
       <figure class="card term">
@@ -275,13 +279,13 @@ for run in grid.runs() {
           <img id="term-img" src="screenshots/terminal-after-kitty.png" width="1600" height="1000" loading="lazy" alt="The terminal gallery rendered with kitty graphics: charts made of crisp round dots">
         </div>
         <figcaption>
-          <p id="term-cap">Kitty graphics: real round dots with gaps, one colour per dot.</p>
+          <p id="term-cap">Kitty graphics draw round dots with a separate colour for each dot.</p>
           <div class="seg" id="term-seg" role="group" aria-label="Terminal renderer">
-            <button type="button" aria-pressed="false" data-src="screenshots/terminal-before.png" data-alt="Before: the terminal gallery with blocky half-block pixels" data-cap="Before: half blocks. Every pixel is a full cell wide and touches its neighbours.">Before</button>
-            <button type="button" aria-pressed="true" data-src="screenshots/terminal-after-kitty.png" data-alt="The terminal gallery rendered with kitty graphics" data-cap="Kitty graphics: real round dots with gaps, one colour per dot.">Kitty</button>
-            <button type="button" aria-pressed="false" data-src="screenshots/terminal-after-braille.png" data-alt="The terminal gallery rendered with braille dots" data-cap="Braille: 2×4 dots per cell in any truecolor terminal.">Braille</button>
-            <button type="button" aria-pressed="false" data-src="screenshots/terminal-zoom.png" data-alt="1:1 zoom comparing half blocks, braille and kitty dots" data-cap="1:1 zoom, left to right: half blocks, braille, kitty.">Zoom</button>
-            <button type="button" aria-pressed="false" data-src="screenshots/terminal-shimmer.gif" data-alt="The terminal chart with shimmer on: dots breathe and sparkle" data-cap="Shimmer on: the dots breathe and sparkle, shapes never move.">Shimmer</button>
+            <button type="button" aria-pressed="false" data-src="screenshots/terminal-before.png" data-alt="Ratatui gallery drawn with half blocks" data-cap="Half blocks pack two pixel rows into each cell.">Half blocks</button>
+            <button type="button" aria-pressed="true" data-src="screenshots/terminal-after-kitty.png" data-alt="The terminal gallery rendered with kitty graphics" data-cap="Kitty graphics draw round dots with a separate colour for each dot.">Kitty</button>
+            <button type="button" aria-pressed="false" data-src="screenshots/terminal-after-braille.png" data-alt="The terminal gallery rendered with braille dots" data-cap="Braille packs 2×4 dots into each truecolor cell.">Braille</button>
+            <button type="button" aria-pressed="false" data-src="screenshots/terminal-zoom.png" data-alt="1:1 zoom comparing half blocks, braille and kitty dots" data-cap="From left to right, half blocks, braille and kitty at full resolution.">Zoom</button>
+            <button type="button" aria-pressed="false" data-src="screenshots/terminal-shimmer.gif" data-alt="The terminal chart with shimmer on: dots breathe and sparkle" data-cap="Shimmer changes the brightness of each dot while the chart stays still.">Shimmer</button>
           </div>
         </figcaption>
       </figure>
@@ -383,12 +387,12 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "30c564251a
 
   <footer class="foot">
     <div class="wrap foot-inner">
-      <span class="mark small"><canvas class="logo" data-demo="logo" aria-hidden="true"></canvas>Ditherworks</span>
+      <span class="mark small"><img class="logo" src="favicon.svg" width="18" height="18" alt="">Ditherworks</span>
       <span class="muted">MIT or Apache-2.0 · Inspired by <a href="https://github.com/Boring-Software-Inc/dither-kit">dither-kit</a> · <a href="https://github.com/anomalyco/blood">Blood</a>, <a href="https://gpui-kit.com">GPUI Kit</a>, <a href="https://ratatui.rs">Ratatui</a> and <a href="https://github.com/anomalyco/rune">Rune</a></span>
     </div>
   </footer>
 
-  <script src="dither.js?v=blood-1"></script>
+  <script src="dither.js?v=gallery-1"></script>
   <script src="stars.js?v=blood-1"></script>
 </body>
 </html>
