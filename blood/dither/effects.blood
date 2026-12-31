@@ -1,0 +1,77 @@
+namespace dither
+
+priv fn Rgba.fade(c: Rgba, amount: f32) -> Rgba {
+    Rgba { a: std.f32.round(c.a.to_f32() * std.f32.clamp(amount, 0.0, 1.0)).to_u8(), ..c }
+}
+
+priv fn lift_byte(v: u8, amount: f32) -> u8 {
+    std.f32.round(v.to_f32() + (255.0 - v.to_f32()) * amount).to_u8()
+}
+
+priv fn Rgba.lift(c: Rgba, amount: f32, alpha: u8) -> Rgba {
+    Rgba { r: lift_byte(c.r, amount), g: lift_byte(c.g, amount), b: lift_byte(c.b, amount), a: alpha }
+}
+
+/// Apply once to a freshly drawn frame. Time is in seconds.
+pub fn Grid.shimmer(mut g: Grid, time: f32) {
+    if g.w == 0 { return }
+    for y in 0..g.h {
+        for x in 0..g.w {
+            let .Some(c) = g.get(x, y) else { continue }
+            let xi = x.to_u32()
+            let yi = y.to_u32()
+            let phase = noise(xi ^ 0x2f1b, yi) * 6.283185307
+            let speed = 0.8 + 1.6 * noise(yi ^ 0x33c7, xi)
+            let breathe = 0.5 + 0.5 * std.f32.sin(time * speed + phase)
+            let u = x.to_f32() / g.w.to_f32()
+            let sheen = std.f32.max(0.0, 1.0 - std.f32.abs(u - std.f32.fract(time * 0.25) * 1.6 + 0.3) * 5.0)
+            let out = c.fade(0.5 + 0.5 * breathe)
+            let lift = sheen * 0.45
+            if noise(xi ^ 0x7a3d, yi ^ 0x11) < 0.06 {
+                let flash = std.f32.pow(std.f32.max(0.0, std.f32.sin(time * speed * 0.9 + phase * 1.7)), 10.0)
+                out = out.lift(std.f32.min(1.0, lift + flash * 0.85), c.a)
+            } else if lift > 0.0 {
+                let alpha = std.f32.min(c.a.to_f32(), out.a.to_f32() * (1.0 + lift))
+                out = out.lift(lift * 0.5, alpha.to_u8())
+            }
+            g.set(x, y, out)
+        }
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Bloom { Off, Low, High, Aura }
+
+/// Find the nearest bright neighbour in row order. Glow alpha never exceeds 134,
+/// so a new glow cannot seed another one and no snapshot is needed.
+priv fn Grid.glow(g: Grid, x: u64, y: u64, radius: u64, strength: f32) -> Option<Rgba> {
+    let threshold = Matrix.Bayer4.threshold(x, y)
+    for d in 1..=radius {
+        let amount = strength * (1.0 - (d - 1).to_f32() / radius.to_f32())
+        if amount <= threshold { break }
+        let top = std.num.max(y, d) - d
+        let left = std.num.max(x, d) - d
+        for row in top..=std.num.min(y + d, g.h - 1) {
+            for col in left..=std.num.min(x + d, g.w - 1) {
+                if row + d != y && y + d != row && col + d != x && x + d != col { continue }
+                if g.get(col, row) is .Some(c) {
+                    if c.a > 160 { return .Some(c.fade(0.35 + 0.25 * amount)) }
+                }
+            }
+        }
+    }
+    .None
+}
+
+pub fn Grid.bloom(mut g: Grid, mode: Bloom) {
+    if mode == .Off || g.w == 0 { return }
+    let radius: u64 = if mode == .Low { 1 } else if mode == .High { 2 } else { 4 }
+    let strength: f32 = if mode == .Low { 0.45 } else if mode == .High { 0.6 } else { 0.7 }
+    for y in 0..g.h {
+        for x in 0..g.w {
+            if g.get(x, y).is_none() {
+                if g.glow(x, y, radius, strength) is .Some(c) { g.set(x, y, c) }
+            }
+        }
+    }
+}

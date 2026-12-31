@@ -1,0 +1,81 @@
+namespace dither
+
+@derive(Copy, Eq)
+pub enum Field { Plasma, Waves, Ripple, Noise, Aurora }
+
+@derive(Copy)
+pub struct Background {
+    field: Field
+    tone: Tone
+    accent: Option<Tone> = .None
+    matrix: Matrix = .Bayer8
+    density: f32 = 0.6
+}
+
+priv fn smooth(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+// Use the same signed lattice and coordinate hash as the Rust fields.
+@overflow(wrap)
+priv fn value_noise(x: f32, y: f32) -> f32 {
+    let xi = std.f32.floor(x).to_i32_sat().to_u32()
+    let yi = std.f32.floor(y).to_i32_sat().to_u32()
+    let sx = smooth(x - std.f32.floor(x))
+    let sy = smooth(y - std.f32.floor(y))
+    let a = noise(xi, yi)
+    let b = noise(xi, yi + 1)
+    let top = a + (noise(xi + 1, yi) - a) * sx
+    let bottom = b + (noise(xi + 1, yi + 1) - b) * sx
+    top + (bottom - top) * sy
+}
+
+priv fn Field.column(field: Field, u: f32, t: f32) -> f32 {
+    match field {
+        .Plasma => std.f32.sin(u * 7.0 + t * 0.9)
+        .Waves => 0.5 + 0.18 * std.f32.sin(u * 6.0 + t * 1.1) + 0.08 * std.f32.sin(u * 15.0 - t * 1.7)
+        .Aurora => value_noise(u * 5.0 + t * 0.25, t * 0.15) * 0.6 + 0.4 * std.f32.abs(std.f32.sin(u * 9.0 + t * 0.6))
+        .Noise | .Ripple => 0.0
+    }
+}
+
+priv fn Field.sample(field: Field, col: f32, u: f32, v: f32, t: f32) -> f32 {
+    let dx = u - 0.5
+    let dy = v - 0.5
+    match field {
+        .Plasma => {
+            let b = std.f32.sin(v * 6.0 - t * 0.7)
+            let c = std.f32.sin((u + v) * 5.0 + t * 0.5)
+            let d = std.f32.sin(std.f32.sqrt(dx * dx + dy * dy) * 12.0 - t * 1.2)
+            (col + b + c + d) / 8.0 + 0.5
+        }
+        .Waves => std.f32.clamp(1.0 - std.f32.abs(v - col) * 2.6, 0.0, 1.0) * 0.9 + v * 0.15
+        .Ripple => {
+            let d = std.f32.sqrt(dx * dx + dy * dy)
+            0.5 + 0.5 * std.f32.sin(d * 30.0 - t * 3.0) * std.f32.max(1.0 - d * 1.2, 0.0)
+        }
+        .Noise => value_noise(u * 6.0 + t * 0.35, v * 4.0 - t * 0.2) * 0.7 +
+            value_noise(u * 13.0 - t * 0.5, v * 9.0) * 0.3
+        .Aurora => col * std.f32.clamp(1.0 - std.f32.max(0.0, v - 0.35 * col) * 1.6, 0.0, 1.0)
+    }
+}
+
+/// Render one frame at the caller's time in seconds.
+pub fn Grid.background(mut g: Grid, spec: Background, time: f32) {
+    g.clear()
+    if g.h == 0 { return }
+    let density = std.f32.clamp(spec.density, 0.0, 1.0)
+    for x in 0..g.w {
+        let u = x.to_f32() / g.w.to_f32()
+        let col = spec.field.column(u, time)
+        for y in 0..g.h {
+            let v = y.to_f32() / g.h.to_f32()
+            let sample = spec.field.sample(col, u, v, time)
+            let intensity = smooth(std.f32.clamp((sample - 0.18) / (0.82 - 0.18), 0.0, 1.0))
+            if intensity * density > spec.matrix.threshold(x, y) {
+                let tone = if (intensity - 0.62) * 2.2 > Matrix.Bayer4.threshold(x + 1, y + 2) {
+                    spec.accent ?? spec.tone
+                } else { spec.tone }
+                g.set(x, y, tone.shade(0.3 + 0.5 * intensity))
+            }
+        }
+    }
+}

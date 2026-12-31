@@ -12,3 +12,28 @@ test "surface pixels match Rust and replace the previous frame" {
     let icon = avatar("Ada Lovelace", .None)
     assert std.hash.fnv1a(icon.rgba()) == 0x0cf7e4628d10318d
 }
+
+test "all five fields agree with dither-core at 1.25 seconds" {
+    let g = Grid.new(24, 8)?
+    let fields: [Field; 5] = [.Plasma, .Waves, .Ripple, .Noise, .Aurora]
+    let frames: [u64; 5] = [0x847048261bc8cbe4, 0x70dc32eeec83d384, 0x37a6de6a09358475, 0xb7c11e5beecd7d65, 0xd19a4a660fd82ebd]
+    for i in 0..5 {
+        g.background(Background { field: fields[i], tone: .Blue }, 1.25)
+        assert std.hash.fnv1a(g.rgba()) == frames[i]
+    }
+}
+
+test "bloom never propagates and shimmer keeps the shape" {
+    let g = Grid.new(24, 8)?
+    g.set(4, 4, Tone.Pink.shade(0.8))
+    g.bloom(.Aura)
+    assert g.get(4, 4).is_some()
+    assert g.get(6, 4).is_some()
+    assert g.get(12, 4).is_none()
+    let before = std.hash.fnv1a(g.rgba())
+    g.shimmer(0.75)
+    assert std.hash.fnv1a(g.rgba()) != before
+    assert g.get(4, 4).is_some()
+    assert g.get(6, 4).is_some()
+    assert g.get(12, 4).is_none()
+}
