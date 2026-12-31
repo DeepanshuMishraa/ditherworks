@@ -1,12 +1,41 @@
 ---
 name: ditherworks
-description: Build ordered-dither charts, buttons, gradients, animated backgrounds, avatars and meters in desktop and terminal apps with Ditherworks. Use when a Rust project depends on (or should depend on) dither-core, dither-gpui, dither-ratatui or dither-rune, or when the user asks for dithered / pixel / retro-textured components in GPUI Kit, Rune or Ratatui apps.
+description: Build ordered-dither charts, buttons, gradients, animated backgrounds, avatars and meters in desktop and terminal apps with Ditherworks. Use for Blood projects with the dither package or Rust projects using dither-core, dither-gpui, dither-ratatui or dither-rune, or when the user asks for dithered / pixel / retro-textured components in Blood UI, GPUI Kit, Rune or Ratatui apps.
 ---
 
 # Ditherworks
 
-One renderer-neutral engine (`dither-core`) rasterizes every component into a `PixelGrid`;
-three Rust frontends paint it.
+Choose the package that matches the host language. Blood uses the native `dither`
+package. Rust frontends paint a `dither_core::PixelGrid`.
+
+## Blood
+
+Use Blood 0.0.28. In the consuming package run
+`blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither`.
+Keep `package.lock`. Only applications that use Blood UI need the separate `ui` dependency.
+
+```blood
+let grid = dither.Grid.new(200, 72)? // caller fails { std.Overflow }
+grid.gradient(dither.Gradient { from: .Blue, to: .Some(.Purple) })
+grid.shimmer(seconds)
+```
+
+- The drawing methods `grid.meter(value, tone, fill)`, `grid.gradient(spec)`,
+  `grid.background(spec, seconds)`, `grid.button(tone, style, density)`,
+  `grid.sparkline(values, tone, progress)`, `grid.chart(series, spec)`,
+  `grid.pie(slices, spec)` and `grid.radar(series, progress)` replace the previous frame.
+  `dither.avatar(name, .None)` returns a new 8×8 grid.
+- Use `dither.Series { tone: .Blue, values: [3.0, 8.0, 5.0] }` and
+  `dither.Chart { kind: .Area, stacked: true }`. Apply `grid.bloom(.Low)` or
+  `grid.shimmer(seconds)` once after drawing. Reuse the grid at a fixed size.
+- Pass `grid.rgba()` to `window.upload_image` and update with `window.replace_image`.
+  Release the image on teardown. Custom painters can use `grid.runs { x, y, len, ink => ... }`.
+  The host owns text, hit testing, scheduling and reduced motion.
+- Check signatures with `blood map --sig 'dither.*'`. In Ditherworks run `blood test`,
+  `blood check`, `blood lint` and `blood run gallery.main`. See the
+  [Blood UI gallery](https://github.com/DeepanshuMishraa/ditherworks/blob/main/blood/gallery/main.blood).
+
+## Rust
 
 | Crate | Use for | Add with |
 | --- | --- | --- |
@@ -211,7 +240,7 @@ for run in grid.runs() {
 
 Output is deterministic (ordered Bayer thresholds are stateless per pixel), so it is safe for
 snapshot tests and does not flicker while animating. `grid.shimmer(time)` is the opt-in motion
-every frontend's `shimmer` flag uses.
+the Rust frontends use. For repeated redraws, `Gradient`, `Background`, `Cartesian`, `Pie` and `Radar` provide `render_into` to reuse a grid.
 
 ## Reference
 

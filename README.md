@@ -3,11 +3,12 @@
 # Ditherworks
 
 **Ordered-dither charts, buttons, gradients and backgrounds for desktop and terminal interfaces.**
-One rendering engine, three frontends: [GPUI Kit](https://gpui-kit.com) and
-[Rune](https://github.com/anomalyco/rune) for native desktop apps, and
-[Ratatui](https://ratatui.rs) for the terminal.
+Use [Blood](https://github.com/anomalyco/blood) directly, or pick a Rust frontend for
+[GPUI Kit](https://gpui-kit.com), [Rune](https://github.com/anomalyco/rune) or
+[Ratatui](https://ratatui.rs). Both languages expose pixels and horizontal runs for custom renderers.
 
 [Documentation](https://dither.dipxsy.app/) ·
+[Blood gallery](blood/gallery/main.blood) ·
 [GPUI gallery](crates/dither-gpui/examples/gallery.rs) ·
 [Terminal gallery](crates/dither-ratatui/examples/gallery.rs) ·
 [Rune gallery](crates/dither-rune/examples/gallery.rs)
@@ -26,45 +27,82 @@ display technique, and it gives interfaces a crisp, tactile texture that flat fi
 gradients do not have. Ditherworks brings the look of the React
 [dither-kit](https://github.com/Boring-Software-Inc/dither-kit) to desktop and terminal apps.
 
-- **One look everywhere.** Every component rasterizes into the same `PixelGrid`. A chart in a
-  desktop window and the same chart in a terminal come from identical pixels.
-- **Deterministic.** Ordered (Bayer) dithering is stateless per pixel. It does not flicker
-  while animating and produces stable snapshots. Motion is opt-in: the `shimmer` flag makes the
-  dots breathe and sparkle in every frontend.
-- **Native, not a screenshot.** On GPUI, pixels are GPU quads, with horizontal runs merged. In
-  the terminal they are real round image dots (kitty graphics) or braille dots. Text, axes and
-  tooltips use real native text.
-- **Small core.** `dither-core` has zero dependencies.
+- **One look across surfaces.** Blood and Rust use the same Bayer patterns, OKLCH ramps
+  and chart geometry. The Blood tests compare rendered RGBA frames with Rust fixtures.
+- **Deterministic output.** A fixed time and the same inputs produce a stable frame for
+  snapshots. Opt into shimmer to make the dots breathe and sparkle.
+- **Native text.** Draw the pixels as a Blood UI image, GPUI quads, Rune shapes or terminal
+  cells. The host draws labels, tooltips and controls.
 
-## Crates
+## Packages
 
-| Crate | Purpose | Depends on |
+| Package | Purpose | Depends on |
 | --- | --- | --- |
-| [`dither-core`](crates/dither-core) | Dithering engine: matrices, tones, fills, and the chart, gradient, background, button, avatar and meter rasterizers | nothing |
+| [`dither`](blood/dither) | Native Blood library with reusable RGBA grids and run callbacks | Blood’s `color` package |
+| [`dither-core`](crates/dither-core) | Rust rasterizers, matrices, tones, fills and effects | nothing |
 | [`dither-gpui`](crates/dither-gpui) | GPUI Kit components | `gpui-kit =0.7.3`, `gpui-motion-kit 0.5` |
 | [`dither-ratatui`](crates/dither-ratatui) | Ratatui widgets | `ratatui 0.30` |
-| [`dither-rune`](crates/dither-rune) | Rune elements: meter, avatar, sparkline, gradient, background, charts | `rune` (git) |
+| [`dither-rune`](crates/dither-rune) | Rune elements | `rune` (git) |
 
 ## Components
 
-| Component | GPUI | Ratatui | Rune | Notes |
-| --- | --- | --- | --- | --- |
-| Area / line / bar chart | `DitherChart` | `Chart` | `chart` + `Cartesian` | Stacking, crosshair, tooltip, clickable legend, entrance animation |
-| Pie / donut | `DitherPie` | `PieChart` | `chart` + `Pie` | Hover lift, centre total, gaps between slices |
-| Radar | `DitherRadar` | `RadarChart` | `chart` + `Radar` | Rings, spokes, axis labels, series selection |
-| Sparkline | `DitherSparkline` | `Sparkline` | `sparkline` | Chrome-free, glows on hover |
-| Button | `DitherButton` | `Button` + `ButtonState` | — | Texture thickens on hover and press; sparkles |
-| Avatar | `DitherAvatar` | `Avatar` | `avatar` | 8×8 mirrored identicon from a name; about 1.5 trillion variations |
-| Gradient | `DitherGradient` | `Gradient` | `gradient` | One-tone fade or two-tone blend; up, down, left, right or radial |
-| Background | `DitherBackground` | `Background` | `background` + `frame` | Animated plasma, waves, ripple, noise, aurora |
-| Meter | `DitherMeter` | `Meter` | `meter` | Progress bar; springs to new values on GPUI |
-| Legend | `legend()` | `Legend` | — | Built into charts; also usable on its own |
+| Component | Blood | GPUI | Ratatui | Rune | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Area / line / bar chart | `Grid.chart` | `DitherChart` | `Chart` | `chart` + `Cartesian` | Stacking, crosshair, tooltip, clickable legend, entrance animation |
+| Pie / donut | `Grid.pie` | `DitherPie` | `PieChart` | `chart` + `Pie` | Hover lift, centre total, gaps between slices |
+| Radar | `Grid.radar` | `DitherRadar` | `RadarChart` | `chart` + `Radar` | Rings, spokes, axis labels, series selection |
+| Sparkline | `Grid.sparkline` | `DitherSparkline` | `Sparkline` | `sparkline` | Chrome-free, glows on hover |
+| Button | `Grid.button` | `DitherButton` | `Button` + `ButtonState` | — | Texture thickens on hover and press; sparkles |
+| Avatar | `avatar` | `DitherAvatar` | `Avatar` | `avatar` | 8×8 mirrored identicon from a name; about 1.5 trillion variations |
+| Gradient | `Grid.gradient` | `DitherGradient` | `Gradient` | `gradient` | One-tone fade or two-tone blend; up, down, left, right or radial |
+| Background | `Grid.background` | `DitherBackground` | `Background` | `background` + `frame` | Animated plasma, waves, ripple, noise, aurora |
+| Meter | `Grid.meter` | `DitherMeter` | `Meter` | `meter` | Progress bar; springs to new values on GPUI |
+| Legend | — | `legend()` | `Legend` | — | Built into charts; also usable on its own |
 
-The Rune helpers paint the rasterized picture; applications provide chart labels, hover
-handling, legends and animation scheduling. The Notes column describes capabilities across
-frontends, rather than built-in chrome in every frontend.
+Blood and Rune draw the plot or texture. Your application supplies text, interaction,
+legends and animation scheduling. The notes describe features across the available frontends.
 
-## Installation
+## Quick start with Blood
+
+The workspace pins Blood **0.0.28**. Use the [upstream installer](https://github.com/anomalyco/blood#get-started)
+and Clang 16+ on Linux. In a Blood project, run the following from the package directory.
+
+```sh
+blood pkg add https://github.com/DeepanshuMishraa/ditherworks.git --branch main --path blood/dither
+```
+
+Commit the generated `package.lock` to pin the revision. The library needs no Rust build,
+window system or host capabilities. This example draws directly into a grid.
+
+```blood
+namespace demo
+
+pub fn plot() -> dither.Grid fails { std.Overflow } {
+    let grid = dither.Grid.new(200, 72)?
+    let series: Vec<dither.Series> = [
+        dither.Series { tone: .Blue, values: [186.0, 305.0, 237.0, 173.0] }
+        dither.Series { tone: .Pink, fill: .Hatched, values: [80.0, 200.0, 120.0, 190.0] }
+    ]
+    grid.chart(series, dither.Chart { kind: .Area, stacked: true })
+    grid.bloom(.Low)
+    move grid
+}
+```
+
+- **Blood UI** can upload the borrowed row-major sRGB bytes with
+  `window.upload_image(grid.rgba(), grid.width(), grid.height())`. Use `view.image` to place
+  the resulting image, `window.replace_image` to update it and `window.release_image` when done.
+- **Other renderers** can call `grid.runs { x, y, len, ink => ... }` to receive each horizontal
+  run of matching visible pixels. `ink` has straight-alpha `r`, `g`, `b`, `a` bytes.
+- **Animation** can reuse the same grid. Call `grid.background(spec, seconds)` or another
+  drawing method to replace the pixels, then optionally call `grid.shimmer(seconds)`.
+  Respect the host’s reduced-motion preference when scheduling frames.
+
+From this repository, run `blood pkg fetch` and `blood run gallery.main` for the
+[interactive Blood UI gallery](blood/gallery/main.blood). Only the gallery depends on `ui`.
+Use `blood map --sig 'dither.*'` to see the full API.
+
+## Rust installation
 
 ```sh
 # Desktop (GPUI Kit)
@@ -331,7 +369,7 @@ Terminal gallery keys:
 | `g` | Cycle raster (kitty, braille, half-block) |
 | `q` | Quit |
 
-Every gallery takes `--animate` to start with the dots shimmering. The GPUI and Rune galleries
+Every Rust gallery takes `--animate` to start with the dots shimmering. The GPUI and Rune galleries
 take `--round` for round dots and have a toggle for it. The terminal gallery's
 `--snapshot <dir>` writes each page as a JSON cell dump, and
 [`scripts/render_snapshot.py`](scripts/render_snapshot.py) turns a dump into a PNG. Kitty images
@@ -349,9 +387,39 @@ sudo apt install libfontconfig-dev libwayland-dev libxkbcommon-x11-dev \
 You also need a working Vulkan driver to open windows. See the
 [GPUI Kit installation guide](https://gpui-kit.com/docs/installation) for macOS and Windows.
 
+## Redrawing efficiently
+
+For Rust animations, allocate a `PixelGrid` at the display resolution once. `Background`,
+`Gradient`, `Cartesian`, `Pie` and `Radar` can overwrite that grid. Charts still use
+temporary storage for geometry. Set the grid size in **dots**, so a 1200×540 surface
+with 3-pixel dots uses a 400×180 grid.
+
+```rust
+use dither_core::{Background, Field, PixelGrid, Tone};
+
+let mut grid = PixelGrid::new(400, 180);
+let sky = Background::new(Field::Aurora, Tone::Green).accent(Tone::Blue);
+for frame in 0..60 {
+    sky.render_into(&mut grid, frame as f32 / 30.0);
+    // Paint grid.runs() with your renderer here.
+}
+```
+
+Run `cargo bench -p dither-core --bench render` for release timings and cumulative
+heap bytes allocated per frame. The benchmark excludes input construction and display
+work. It includes the output grid unless the row says `reused`. See the
+[measurements and methodology](PERFORMANCE.md).
+
 ## Development
 
 ```sh
+blood pkg fetch
+blood test
+blood check
+blood lint
+mkdir -p target
+blood build gallery.main -o ./target/blood-gallery
+
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace   # includes dither-rune, so needs Rust 1.99.1
@@ -372,11 +440,13 @@ Pixel screenshots in Kit tests are macOS-only, so check the desktop visuals by r
 ## Architecture
 
 ```
+dither (Blood)   Grid → RGBA8 bytes or horizontal runs → Blood UI or your renderer
+
 dither-core      PixelGrid ← rasterizers (charts, gradient, background, button, avatar, meter)
    │                ↑ Matrix thresholds, Tone ramps, Fill, Bloom
    ├── dither-gpui      canvas → paint_quad per horizontal run; Kit theme, gpui-motion-kit
    ├── dither-ratatui   Raster: kitty-graphics round dots, braille 2×4, or ▀/▄ half blocks
-   └── dither-rune      canvas → Shape rectangle per horizontal run; cached by size and inputs
+   └── dither-rune      canvas → Shape rectangle per horizontal run; latest element per key
 ```
 
 ## Credits
